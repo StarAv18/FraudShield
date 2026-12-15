@@ -25,6 +25,15 @@ try {
   });
   await page.goto(process.argv[2]);
   await page.getByText("Model lab", { exact: true }).click();
+  const amount = page.locator(".hosted input[name=amount]");
+  if (await amount.count()) {
+    assert.equal(await amount.evaluate((el) => getComputedStyle(el).opacity), "1");
+    assert.equal(await page.locator("[name=engine]").inputValue(), "history");
+    await page.locator("[name=engine]").selectOption("default");
+    assert.equal(await page.locator("[name=previous]").count(), 0);
+    await page.locator("[name=engine]").selectOption("history");
+    assert.equal(await page.locator("[name=previous]").count(), 1);
+  }
   const input = page.locator("input[type=file]");
   const choose = async (start) =>
     input.setInputFiles({
