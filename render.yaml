@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: fraudshield-demo
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
+    healthCheckPath: /api/health/ready
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: ANALYST_KEY
+        generateValue: true

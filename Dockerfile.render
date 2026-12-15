@@ -1,0 +1,23 @@
+FROM node:24.12.0-bookworm-slim AS web
+WORKDIR /build
+COPY web/package*.json ./
+RUN --mount=type=secret,id=ca,target=/etc/ssl/certs/ca-certificates.crt NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt npm ci --no-audit --no-fund
+COPY web/app app
+COPY web/next.config.mjs web/tsconfig.json ./
+ENV API_URL=http://127.0.0.1:8100 NEXT_TELEMETRY_DISABLED=1
+RUN npm run build && cp -r .next/static .next/standalone/.next/static
+
+FROM python:3.11.14-slim
+COPY --from=web /usr/local/bin/node /usr/local/bin/node
+WORKDIR /app
+COPY deploy/requirements-render.txt ./
+RUN --mount=type=secret,id=ca,target=/etc/ssl/certs/ca-certificates.crt pip install --cert /etc/ssl/certs/ca-certificates.crt --no-cache-dir -r requirements-render.txt
+COPY configs configs
+COPY src src
+COPY migrations migrations
+COPY alembic.ini .
+COPY deploy/start-render.py .
+COPY --from=web /build/.next/standalone /app/web
+ENV PYTHONPATH=/app/src PYTHONUNBUFFERED=1 NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0
+USER 10001:10001
+CMD ["python","start-render.py"]
