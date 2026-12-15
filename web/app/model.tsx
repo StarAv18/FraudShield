@@ -37,7 +37,15 @@ export default function Model() {
   }
   return (
     <>
-      {!pages && <HostedModel />}
+      {pages ? (
+        <p>
+          <a href="https://fraudshield-demo-xp7b.onrender.com/#model">
+            Launch the trained models on Render without uploading a file →
+          </a>
+        </p>
+      ) : (
+        <HostedModel />
+      )}
       <section className="experiment">
         <div>
           <h2>Sparkov · private evaluation</h2>
@@ -153,7 +161,13 @@ function HostedModel() {
     score: number;
     version: string;
     threshold: number;
-    metrics: { roc_auc: number; average_precision: number; precision?: number; recall?: number; test_rows?: number };
+    metrics: {
+      roc_auc: number;
+      average_precision: number;
+      precision?: number;
+      recall?: number;
+      test_rows?: number;
+    };
   }>();
   const [message, status] = useState("");
   async function score(query: string) {
@@ -174,7 +188,10 @@ function HostedModel() {
       <div>
         <h2>Hosted Sparkov model</h2>
         <p>
-          Send a synthetic example to the server. The model uses USD amount, local hour and category. Checkout uses separate rules.
+          Send a synthetic example to the server. The model uses USD amount,
+          local hour and category. Checkout uses separate rules. Try $900 at
+          hour 23 in shopping_net. LightGBM raised fewer false alarms but missed
+          more fraud than calibrated XGBoost.
         </p>
         <form
           onSubmit={(e) => {
@@ -239,19 +256,38 @@ function HostedModel() {
               ))}
             </select>
           </label>
+          <label>
+            {" "}
+            Model{" "}
+            <select name="engine">
+              <option value="default">Default model</option>
+              <option value="lightgbm">LightGBM</option>
+            </select>
+          </label>
           <button disabled={message === "Scoring…"}>Score example</button>
         </form>
         <p aria-live="polite">
           {message || (result && "Last fraud score · " + pct(result.score))}
-          {result && !message && <> · {result.score >= result.threshold ? "Flagged" : "Not flagged"}</>}
+          {result && !message && (
+            <>
+              {" "}
+              · {result.score >= result.threshold ? "Flagged" : "Not flagged"}
+            </>
+          )}
         </p>
         {result && (
           <small>
-            Held-out ROC AUC {result.metrics.roc_auc.toFixed(4)} · Average
-            precision {result.metrics.average_precision.toFixed(4)}
-            {result.metrics.precision != null && result.metrics.recall != null && (
-              <> · Precision {pct(result.metrics.precision)} · Recall {pct(result.metrics.recall)} at cutoff {pct(result.threshold)}</>
-            )}
+            {result.version} · Synthetic test ROC AUC{" "}
+            {result.metrics.roc_auc.toFixed(4)} · Average precision{" "}
+            {result.metrics.average_precision.toFixed(4)}
+            {result.metrics.precision != null &&
+              result.metrics.recall != null && (
+                <>
+                  {" "}
+                  · Precision {pct(result.metrics.precision)} · Recall{" "}
+                  {pct(result.metrics.recall)} at cutoff {pct(result.threshold)}
+                </>
+              )}
           </small>
         )}
       </div>

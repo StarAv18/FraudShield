@@ -2,9 +2,11 @@
 
 Developed by **Aman Kumar · IIT Delhi**
 
-[Try the trained model on Render](https://fraudshield-demo-xp7b.onrender.com/#model) · [Training and deployment details](deploy/README.md#hosted-sparkov-scoring)
+**[Launch live FraudShield demo → Model Lab](https://fraudshield-demo-xp7b.onrender.com/#model)** · [Training and deployment details](deploy/README.md#hosted-sparkov-scoring)
 
 The calibrated Sparkov model improved from **77.61% to 81.46% precision** and **68.86% to 71.28% fraud recall** on 555,719 simulated test transactions. It caught 52 more fraud cases and made 78 fewer false alerts. Accuracy was **99.83%** at the validation-selected cutoff of 0.4286. [Benchmark, calibration and caveats](reports/sparkov-reliability.md).
+
+Choose **LightGBM** in Model Lab for fewer false alerts. At a 0.50 cutoff it caught 1,492 fraud cases with 291 false alerts and 653 misses (83.68% precision, 69.56% recall, 0.8221 average precision, 0.9962 ROC AUC). Compared with calibrated XGBoost at its own cutoff, this trades 37 fewer detections for 57 fewer false alerts on the same reused test set. These synthetic results need independent validation.
 
 Select an amount, hour and category in Hosted Sparkov model to score a synthetic example without uploading a file. Checkout still uses fixed rules.
 

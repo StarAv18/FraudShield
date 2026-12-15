@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from .features import action, fixture, vector
+from .hosted import predict
 from .sparkov_bundle import VERSION, score_boosted
 
 db = sa.create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True)
@@ -326,11 +327,18 @@ def load_model(version):
 
 
 @app.get("/model")
-def sparkov(amount: float = 100, hour: int = 12, category: str = "grocery_pos"):
+def sparkov(
+    amount: float = 100,
+    hour: int = 12,
+    category: str = "grocery_pos",
+    engine: Literal["default", "lightgbm"] = "default",
+):
     """Score a synthetic example with the active versioned Neon model."""
     if not (0 <= amount <= 1_000_000 and 0 <= hour <= 23):
         raise HTTPException(422, "Invalid amount or hour")
     version = VERSION if os.getenv("SPARKOV_V2_PARTS") else "tree-1"
+    if engine == "lightgbm":
+        version = "boost-2"
     model = load_model(version)
     if not model:
         load_model.cache_clear()
@@ -338,6 +346,19 @@ def sparkov(amount: float = 100, hour: int = 12, category: str = "grocery_pos"):
     categories = model["categories"]
     if category not in categories:
         raise HTTPException(422, "Unknown category")
+    if version == "boost-2":
+        m = model["metrics"]
+        return {
+            "score": predict(model, amount, hour, category),
+            "categories": categories,
+            "version": version,
+            "threshold": 0.5,
+            "metrics": {
+                **m,
+                "precision": m["tp"] / (m["tp"] + m["fp"]),
+                "recall": m["tp"] / (m["tp"] + m["fn"]),
+            },
+        }
     if version == VERSION:
         return {
             "score": score_boosted(model, amount, hour, category),

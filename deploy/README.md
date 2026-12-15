@@ -54,3 +54,14 @@ traffic. A mismatch fails startup rather than silently scoring with unrelated
 weights. The installed database row is immutable. To roll back the model,
 deploy the last working image without the v2 bundle configuration. Keep the
 original `tree-1` row intact. The simulation checkout still uses fixture rules.
+
+### Optional LightGBM scorer
+
+Use the Model Lab selector or append `&engine=lightgbm` to the example query.
+The separate Neon row `boost-2` stores 110 LightGBM trees. Keep the calibrated
+XGBoost row `boosted-2` intact. Reproduce the private payload with LightGBM
+4.7.0 and the dependencies above using
+`PYTHONPATH=src python scripts/train_lightgbm.py /private/archive.zip > /private/lightgbm.json`.
+The trainer checks exported scores against native predictions every 101st test row.
+The 0.50 cutoff is fixed. The model uses the full training split and derives a
+nighttime flag from the hour. Scores have no separate calibration step.
