@@ -20,3 +20,5 @@ A pg_dump archive restored to an isolated restore_check database with 13 events 
 ## Browser model checks
 
 A generated ZIP with 5,000 training and 1,000 test rows exercised CSV quoting, cutoff selection, browser download and rejection of overlapping periods. Reproduce from web with node model-smoke.mjs and the local site URL. Chromium also completed a generated 1,296,675-row training and 555,719-row test run. These rows were generated locally to test scale. Neither check establishes performance on Sparkov. The uploaded ZIP exceeded the 32 MiB workspace transfer limit.
+
+The Render Dockerfile built locally. The first image failed to import the API because mode-0700 directories were owned by root. Assigning the copied application files to runtime UID 10001 fixed the failure. With local PostgreSQL substituted for the Neon-only launcher, Alembic, readiness, checkout and model browser tests passed in the rebuilt image. Hosted Neon TLS and Render service status remain unverified.

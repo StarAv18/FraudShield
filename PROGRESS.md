@@ -16,3 +16,4 @@
 Compose database outage, independent backup restore and API restart drills passed. See reports/reliability.md.
 
 Model Lab · Browser-only ZIP training, evaluation and JSON export passed generated-data checks. Uploaded archive evaluation and verification of Render and Neon remain open.
+Render image built and passed local PostgreSQL browser checks after correcting file ownership.
