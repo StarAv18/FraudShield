@@ -317,7 +317,7 @@ async def stream(
     )
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=3)
 def load_model(version):
     with db.connect() as connection:
         return connection.scalar(
@@ -331,7 +331,15 @@ def sparkov(
     amount: float = 100,
     hour: int = 12,
     category: str = "grocery_pos",
-    engine: Literal["default", "lightgbm"] = "default",
+    engine: Literal["default", "lightgbm", "history"] = "default",
+    minutes: int = -1,
+    previous: float = 0,
+    recent: int = 0,
+    week: int = 0,
+    average: float = 0,
+    day: int = 0,
+    peak_day: float = 0,
+    peak_week: float = 0,
 ):
     """Score a synthetic example with the active versioned Neon model."""
     if not (0 <= amount <= 1_000_000 and 0 <= hour <= 23):
@@ -339,6 +347,24 @@ def sparkov(
     version = VERSION if os.getenv("SPARKOV_V2_PARTS") else "tree-1"
     if engine == "lightgbm":
         version = "boost-2"
+    history = ()
+    if engine == "history":
+        version = "history-3"
+        history = (minutes, previous, recent, week, average, day, peak_day, peak_week)
+        if not (
+            -1 <= minutes <= 100000000
+            and 0 <= previous <= 1000000
+            and 0 <= recent <= day <= week <= 1000000
+            and 0 <= average <= peak_week <= 1000000
+            and 0 <= peak_day <= peak_week
+            and (minutes != -1 or previous == 0)
+            and (bool(recent) == (0 <= minutes < 360) or minutes == 360)
+            and (bool(day) == (0 <= minutes < 1440) or minutes == 1440)
+            and (bool(week) == (0 <= minutes < 10080) or minutes == 10080)
+            and (peak_day >= previous if day else peak_day == 0)
+            and (peak_week >= previous if week else peak_week == 0)
+        ):
+            raise HTTPException(422, "Check previous amounts, counts and time windows")
     model = load_model(version)
     if not model:
         load_model.cache_clear()
@@ -346,13 +372,13 @@ def sparkov(
     categories = model["categories"]
     if category not in categories:
         raise HTTPException(422, "Unknown category")
-    if version == "boost-2":
+    if version in ("boost-2", "history-3"):
         m = model["metrics"]
         return {
-            "score": predict(model, amount, hour, category),
+            "score": predict(model, amount, hour, category, history),
             "categories": categories,
             "version": version,
-            "threshold": 0.5,
+            "threshold": model.get("cutoff", 0.5),
             "metrics": {
                 **m,
                 "precision": m["tp"] / (m["tp"] + m["fp"]),

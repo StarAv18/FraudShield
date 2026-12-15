@@ -3,12 +3,13 @@
 from math import exp
 
 
-def predict(model, amount, hour, category):
+def predict(model, amount, hour, category, history=()):
     values = [
         amount,
         hour,
         hour >= 22 or hour < 4,
         *(category == c for c in model["categories"]),
+        *history,
     ]
     margin = 0.0
     for nodes in model["trees"]:

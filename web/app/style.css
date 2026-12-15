@@ -443,3 +443,32 @@ main div[hidden] {
     font-size: 12px;
   }
 }
+
+.hosted form,
+.hosted fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 14px;
+}
+.hosted fieldset {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.hosted label {
+  display: grid;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.hosted input,
+.hosted select {
+  width: 100%;
+  min-width: 0;
+}
+.hosted [aria-live] {
+  color: var(--lime);
+  font-weight: bold;
+}

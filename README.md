@@ -4,11 +4,21 @@ Developed by **Aman Kumar · IIT Delhi**
 
 **[Launch live FraudShield demo → Model Lab](https://fraudshield-demo-xp7b.onrender.com/#model)** · [Training and deployment details](deploy/README.md#hosted-sparkov-scoring)
 
-The calibrated Sparkov model improved from **77.61% to 81.46% precision** and **68.86% to 71.28% fraud recall** on 555,719 simulated test transactions. It caught 52 more fraud cases and made 78 fewer false alerts. Accuracy was **99.83%** at the validation-selected cutoff of 0.4286. [Benchmark, calibration and caveats](reports/sparkov-reliability.md).
+FraudShield is a full-stack fraud detection lab for synthetic card payments. Compare machine learning models, simulate checkout decisions, investigate flagged purchases and record analyst reviews. The Next.js interface calls FastAPI on Render and stores demo transactions, reviews and versioned models in Neon PostgreSQL.
 
-Choose **LightGBM** in Model Lab for fewer false alerts. At a 0.50 cutoff it caught 1,492 fraud cases with 291 false alerts and 653 misses (83.68% precision, 69.56% recall, 0.8221 average precision, 0.9962 ROC AUC). Compared with calibrated XGBoost at its own cutoff, this trades 37 fewer detections for 57 fewer false alerts on the same reused test set. These synthetic results need independent validation.
+## What changed when the model saw earlier purchases?
 
-Select an amount, hour and category in Hosted Sparkov model to score a synthetic example without uploading a file. Checkout still uses fixed rules.
+On 555,719 synthetic Sparkov test transactions, including 2,145 fraud cases, the history model detected **378 more frauds** with **275 fewer false alerts** than calibrated XGBoost. Each model uses its own cutoff.
+
+| Model | Precision | Recall | Fraud caught under $50 | False alerts | Missed fraud |
+|---|---:|---:|---:|---:|---:|
+| Calibrated XGBoost | 81.46% | 71.28% | 160 / 462 | 348 | 616 |
+| LightGBM | 83.68% | 69.56% | 157 / 462 | 291 | 653 |
+| **LightGBM + history** | **96.31%** | **88.90%** | **364 / 462** | **73** | **238** |
+
+Open the live Model Lab and press **Score example**. The $24.84 example follows a day with a $1,063.03 purchase. Switch models to compare how they flag the same payment. Checkout remains a separate rules simulation.
+
+The history model uses additional inputs. Results on this reused synthetic benchmark cannot establish performance on real payments. [History model methodology](deploy/README.md#history-model) · [Earlier benchmark and calibration](reports/sparkov-reliability.md)
 
 [Open Model Lab](https://starav18.github.io/FraudShield/#model) · [Public simulation](https://starav18.github.io/FraudShield/) · [Walkthrough](reports/walkthrough.mp4) · [Model card](reports/model-card.md) · [Reliability](reports/reliability.md) · [Learning notebook](notebooks/Learning.ipynb)
 

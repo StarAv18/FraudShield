@@ -156,6 +156,7 @@ export default function Model() {
 }
 
 function HostedModel() {
+  const [engine, selectEngine] = useState("history");
   const [result, set] = useState<{
     categories: string[];
     score: number;
@@ -176,6 +177,12 @@ function HostedModel() {
       const response = await fetch("/api/model?" + query, {
         cache: "no-store",
       });
+      if (response.status === 422) {
+        status(
+          "Check the history. Counts and maximum amounts must agree with the time since the last payment.",
+        );
+        return;
+      }
       if (!response.ok) throw Error();
       set(await response.json());
       status("");
@@ -184,18 +191,23 @@ function HostedModel() {
     }
   }
   return (
-    <section className="experiment">
+    <section className="hosted">
       <div>
         <h2>Hosted Sparkov model</h2>
         <p>
-          Send a synthetic example to the server. The model uses USD amount,
-          local hour and category. Checkout uses separate rules. Try $900 at
-          hour 23 in shopping_net. LightGBM raised fewer false alarms but missed
-          more fraud than calibrated XGBoost.
+          Try a $24.84 synthetic purchase after a $1,063.03 payment earlier in
+          the day. Score it with history, then switch models to see how the
+          alert changes. Only use fictional data. Checkout uses separate rules.
         </p>
         <form
+          inert={message === "Scoring…"}
+          onChange={() => {
+            set(undefined);
+            status("");
+          }}
           onSubmit={(e) => {
             e.preventDefault();
+            set(undefined);
             void score(
               new URLSearchParams(
                 Array.from(
@@ -215,7 +227,7 @@ function HostedModel() {
               min="0"
               max="1000000"
               step="0.01"
-              defaultValue="100"
+              defaultValue="24.84"
             />
           </label>
           <label>
@@ -227,13 +239,13 @@ function HostedModel() {
               name="hour"
               min="0"
               max="23"
-              defaultValue="12"
+              defaultValue="22"
             />
           </label>
           <label>
             {" "}
             Category{" "}
-            <select name="category" defaultValue="grocery_pos">
+            <select name="category" defaultValue="health_fitness">
               {(
                 result?.categories ?? [
                   "entertainment",
@@ -259,11 +271,45 @@ function HostedModel() {
           <label>
             {" "}
             Model{" "}
-            <select name="engine">
-              <option value="default">Default model</option>
-              <option value="lightgbm">LightGBM</option>
+            <select
+              name="engine"
+              value={engine}
+              onChange={(e) => selectEngine(e.target.value)}
+            >
+              <option value="history">LightGBM + history</option>
+              <option value="default">XGBoost</option>
+              <option value="lightgbm">LightGBM only</option>
             </select>
           </label>
+          {engine === "history" && (
+            <fieldset>
+              <legend>Earlier payments on this synthetic card</legend>
+              {(
+                [
+                  ["minutes", "Minutes since last", 1120],
+                  ["previous", "Last amount ($)", 21.69],
+                  ["recent", "Count · 6 hours", 0],
+                  ["day", "Count · 24 hours", 4],
+                  ["week", "Count · 7 days", 29],
+                  ["average", "Average · 7 days ($)", 160.27],
+                  ["peak_day", "Maximum · 24 hours ($)", 1063.03],
+                  ["peak_week", "Maximum · 7 days ($)", 1063.03],
+                ] as const
+              ).map(([name, label, value]) => (
+                <label key={name}>
+                  {label}
+                  <input
+                    name={name}
+                    required
+                    type="number"
+                    min={name === "minutes" ? -1 : 0}
+                    step={label.includes("$") ? 0.01 : 1}
+                    defaultValue={value}
+                  />
+                </label>
+              ))}
+            </fieldset>
+          )}
           <button disabled={message === "Scoring…"}>Score example</button>
         </form>
         <p aria-live="polite">

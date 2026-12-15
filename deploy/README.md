@@ -65,3 +65,17 @@ XGBoost row `boosted-2` intact. Reproduce the private payload with LightGBM
 The trainer checks exported scores against native predictions every 101st test row.
 The 0.50 cutoff is fixed. The model uses the full training split and derives a
 nighttime flag from the hour. Scores have no separate calibration step.
+
+### History model
+
+The Render form starts with LightGBM + history. Existing callers without an engine parameter retain the previous default. For a synthetic example use
+`GET /api/model?engine=history&amount=24.84&hour=22&category=health_fitness&minutes=1120&previous=21.69&recent=0&day=4&week=29&average=160.27&peak_day=1063.03&peak_week=1063.03`.
+Use only synthetic aggregates. Query strings may be logged. No card ID is required.
+
+Use the LightGBM environment above and run
+`PYTHONPATH=src python scripts/train_history.py /private/archive.zip > /private/history.json`.
+Insert the private JSON as a bound jsonb parameter in sparkov_models with version `history-3` before deploying. The server caches versions. Use a new version for new weights.
+
+The trainer sorts by local time and groups by synthetic card. It excludes simultaneous and future purchases, uses elapsed whole minutes and last amount, counts for 6 hours, 24 hours and 7 days, mean amount for 7 days and maxima for 24 hours and 7 days. No prior payment gives -1 minutes and zero amounts and counts. Earlier test purchases contribute to later histories without their labels. Card IDs are excluded from scoring features.
+
+The last 15% of the training period determined the F1 cutoff (0.510472). Validation F1 rose from 0.9392 to 0.9462 after adding the daily count and both maxima. After refitting on all 1,296,675 training payments, the model caught 1,907 fraud cases and raised 73 false alerts on 555,719 test payments. Average precision was 0.9666 and ROC AUC was 0.9991. Among payments under $50 it caught 364 frauds, missed 98 and raised 24 false alerts. The test period has been reused across experiments. The scores are uncalibrated and require fresh validation before any real use.
