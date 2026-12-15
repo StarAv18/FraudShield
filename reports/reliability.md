@@ -10,3 +10,9 @@ Linux cloud machine, AMD EPYC 9V45, Python 3.11.18, Node 24.22.3, PostgreSQL 16.
 Nine pytest cases passed. test_concurrency sent 20 copies and observed one persisted decision. test_failure forced a scorer exception and verified 503 with an empty feed. test_review checked unauthenticated and stale writes. test_history checked ties, future events, edges and zero mean. Other checks cover validation, changed IDs, late arrivals, session isolation and thresholds. Starlette warned about future TestClient HTTPX support.
 
 Chromium smoke passed on static and API builds. An initial immediate viewport assertion failed during chart resize. Waiting 500 ms for layout before checking width fixed the smoke timing. No proof of uninterrupted streaming, outage recovery, trained scoring, server peak memory, or production suitability. The public site stores records only on the visitor's device.
+
+## Compose recovery drills
+
+The three containers started with PostgreSQL 16.10. In this cloud network the Docker builds used the host CA bundle mounted as an optional BuildKit secret named ca. The API verified TLS with pip's explicit CA option. No proxy certificates are committed. Playwright passed on the packaged app at port 3100.
+
+A pg_dump archive restored to an isolated restore_check database with 13 events across two sessions. Restarting the API and reseeding the second session preserved exactly six events. Stopping the database caused /api/health/ready to return HTTP 503 and a retry message. After database restart, readiness and Playwright passed again. This covers a local outage only. Remote failover, data corruption, connection timeouts and stale model recovery remain untested.

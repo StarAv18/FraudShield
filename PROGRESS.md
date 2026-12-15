@@ -12,3 +12,5 @@
 |M08|Browser smoke passed. Static reviews simulated. Lab uses six labelled scenarios. No measured curve dashboard.|
 |M09|See reports/reliability.md. More outage, drift and browser reconnection drills needed.|
 |M10|Public release is browser-only. Server is private. No public database, external payments or automatic retraining.|
+
+Compose database outage, independent backup restore and API restart drills passed. See reports/reliability.md.
