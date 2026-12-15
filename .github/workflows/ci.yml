@@ -40,3 +40,4 @@ jobs:
           npm start &
           curl --retry 10 --retry-connrefused -fsS http://localhost:3000 >/dev/null
           CHROME=$(which google-chrome) node smoke.mjs http://localhost:3000
+          CHROME=$(which google-chrome) node model-smoke.mjs http://localhost:3000

@@ -2,9 +2,23 @@
 
 Developed by **Aman Kumar · IIT Delhi**
 
-[Public simulation](https://starav18.github.io/FraudShield/) · [Walkthrough](reports/walkthrough.mp4) · [Model card](reports/model-card.md) · [Reliability](reports/reliability.md) · [Learning notebook](notebooks/Learning.ipynb)
+[Open Model Lab](https://starav18.github.io/FraudShield/#model) · [Public simulation](https://starav18.github.io/FraudShield/) · [Walkthrough](reports/walkthrough.mp4) · [Model card](reports/model-card.md) · [Reliability](reports/reliability.md) · [Learning notebook](notebooks/Learning.ipynb)
 
 Simulate a USD purchase, inspect its risk factors, record a review and compare review budgets. The public Pages build runs entirely in the browser with local storage, simulated reviews and fixed **FIXTURE** rules. Never enter financial or personal data. There is no verified fraud benchmark. The local stack adds durable PostgreSQL records, analyst authentication and server-sent updates.
+
+## Train and evaluate from one link
+
+Open [Model Lab](https://starav18.github.io/FraudShield/#model) on a desktop browser and choose the Sparkov ZIP. The browser reads fraudTrain.csv first, selects a threshold using the latest 20% of training events, then scores fraudTest.csv. Download the JSON report before leaving. Check the approve-all accuracy, fraud recall, precision and average precision together. No accuracy target has been verified on the uploaded archive.
+
+| Area | What runs | Storage |
+|---|---|---|
+| [Dashboard and checkout](https://starav18.github.io/FraudShield/) | Fixed synthetic decisions and simulated reviews | Browser storage on Pages |
+| Policy lab | Threshold and cost scenarios | In memory |
+| [Model Lab](https://starav18.github.io/FraudShield/#model) | Private boosted-tree experiment | Browser memory, optional aggregate report |
+| [Render and Neon setup](deploy/README.md) | Next.js and FastAPI with authenticated reviews | Dedicated PostgreSQL database |
+| [Research pipeline](src/fraudshield/cli.py) | Offline model comparison and evaluation | Local ignored artifacts |
+
+Model Lab expects unmodified, chronologically ordered Sparkov CSVs with single-line records. ZIP size limit 300 MiB, CSV size limit 650 MB each, maximum 1.5M training and 700k test rows. Use only trusted datasets. A worker discards the model after evaluation. Browser results do not change checkout scoring.
 
 ## Two-minute demo
 

@@ -11,3 +11,7 @@ data/
 artifacts/
 .*cache/
 web/out/
+# Keep private training inputs outside version control even when dropped at root.
+/archive.zip*
+/fraudTrain.csv
+/fraudTest.csv

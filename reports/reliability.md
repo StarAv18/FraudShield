@@ -16,3 +16,7 @@ Chromium smoke passed on static and API builds. An initial immediate viewport as
 The three containers started with PostgreSQL 16.10. In this cloud network the Docker builds used the host CA bundle mounted as an optional BuildKit secret named ca. The API verified TLS with pip's explicit CA option. No proxy certificates are committed. Playwright passed on the packaged app at port 3100.
 
 A pg_dump archive restored to an isolated restore_check database with 13 events across two sessions. Restarting the API and reseeding the second session preserved exactly six events. Stopping the database caused /api/health/ready to return HTTP 503 and a retry message. After database restart, readiness and Playwright passed again. This covers a local outage only. Remote failover, data corruption, connection timeouts and stale model recovery remain untested.
+
+## Browser model checks
+
+A generated ZIP with 5,000 training and 1,000 test rows exercised CSV quoting, cutoff selection, browser download and rejection of overlapping periods. Reproduce from web with node model-smoke.mjs and the local site URL. Chromium also completed a generated 1,296,675-row training and 555,719-row test run. These rows were generated locally to test scale. Neither check establishes performance on Sparkov. The uploaded ZIP exceeded the 32 MiB workspace transfer limit.

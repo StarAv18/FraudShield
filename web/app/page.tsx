@@ -1,4 +1,5 @@
 "use client";
+import Model from "./model";
 import { useState, useEffect } from "react";
 import {
   ShieldCheck,
@@ -68,6 +69,7 @@ export default function Home() {
     }
   }
   useEffect(() => {
+    if (location.hash === "#model") go(3);
     let stream: EventSource | undefined,
       done = false;
     call("seed", {})
@@ -154,13 +156,20 @@ export default function Home() {
             FraudShield <small>AI</small>
           </strong>
           <nav>
-            {["Overview", "Checkout", "Policy lab"].map((a, i) => {
-              const Icon = [Activity, ScanLine, SlidersHorizontal][i];
+            {["Overview", "Checkout", "Policy lab", "Model lab"].map((a, i) => {
+              const Icon = [Activity, ScanLine, SlidersHorizontal, Layers][i];
               return (
                 <button
                   key={a}
                   className={tab === i ? "active" : ""}
-                  onClick={() => go(i)}
+                  onClick={() => {
+                    go(i);
+                    history.replaceState(
+                      null,
+                      "",
+                      location.pathname + (i === 3 ? "#model" : ""),
+                    );
+                  }}
                 >
                   <Icon />
                   {a}
@@ -168,7 +177,7 @@ export default function Home() {
               );
             })}
           </nav>
-          <span className="badge">FIXTURE</span>
+          <span className="badge">{tab === 3 ? "LOCAL" : "FIXTURE"}</span>
           <span className="avatar">AK</span>
         </div>
       </header>
@@ -183,9 +192,12 @@ export default function Home() {
         <div className="row title">
           <h1>
             {
-              ["Transaction overview", "Customer checkout", "Policy sandbox"][
-                tab
-              ]
+              [
+                "Transaction overview",
+                "Customer checkout",
+                "Policy sandbox",
+                "Model evaluation",
+              ][tab]
             }
           </h1>
           <button className="primary" onClick={() => go(tab ? 0 : 1)}>
@@ -456,9 +468,12 @@ export default function Home() {
               </button>
             </div>
           </section>
-        ) : (
+        ) : tab === 2 ? (
           <Lab rows={rows.filter((r) => r.label != null)} />
-        )}
+        ) : null}
+        <div hidden={tab !== 3}>
+          <Model />
+        </div>
         <footer className="row">
           <small>Developed by Aman Kumar · IIT Delhi</small>
           <button

@@ -22,3 +22,7 @@ or a payment processor. Never enter real customer or financial information.
 5. Add the live URL to the root README only after verification. The static Pages
    demo does not rely on this service and remains shareable during a cold start
    or outage. Render Free and Neon Free usage limits still apply.
+
+## Model Lab deployment
+
+The public [Pages experiment](https://starav18.github.io/FraudShield/#model) and the Render build include the same browser worker. On an existing Render service with manual deployment enabled, deploy the newest main commit and check /api/health/ready and /#model. The new feature sends no dataset or model to Neon and needs no schema change. Keep the existing dedicated DATABASE_URL and ANALYST_KEY bindings. The repository blueprint alone cannot establish the state of an existing deployment.

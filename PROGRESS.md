@@ -14,3 +14,5 @@
 |M10|Public release is browser-only. Server is private. No public database, external payments or automatic retraining.|
 
 Compose database outage, independent backup restore and API restart drills passed. See reports/reliability.md.
+
+Model Lab · Browser-only ZIP training, evaluation and JSON export passed generated-data checks. Uploaded archive evaluation and verification of Render and Neon remain open.
