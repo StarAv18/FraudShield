@@ -2,9 +2,13 @@
 
 Developed by **Aman Kumar · IIT Delhi**
 
+[Try the trained model on Render](https://fraudshield-demo-xp7b.onrender.com/#model) · [Training and deployment details](deploy/README.md#hosted-sparkov-scoring)
+
+The hosted decision tree trained on 1,296,675 Sparkov transactions. On the separate 555,719-row synthetic test set it achieved ROC AUC 0.9892 and average precision 0.7980. Select an amount, hour and category in Hosted Sparkov model to score a synthetic example without uploading a file. Checkout still uses fixed rules.
+
 [Open Model Lab](https://starav18.github.io/FraudShield/#model) · [Public simulation](https://starav18.github.io/FraudShield/) · [Walkthrough](reports/walkthrough.mp4) · [Model card](reports/model-card.md) · [Reliability](reports/reliability.md) · [Learning notebook](notebooks/Learning.ipynb)
 
-Simulate a USD purchase, inspect its risk factors, record a review and compare review budgets. The public Pages build runs entirely in the browser with local storage, simulated reviews and fixed **FIXTURE** rules. Never enter financial or personal data. There is no verified fraud benchmark. The local stack adds durable PostgreSQL records, analyst authentication and server-sent updates.
+Simulate a USD purchase, inspect its risk factors, record a review and compare review budgets. The public Pages build runs entirely in the browser with local storage, simulated reviews and fixed **FIXTURE** rules. Never enter financial or personal data. Real-world performance is unknown. The local stack adds durable PostgreSQL records, analyst authentication and server-sent updates.
 
 ## Train and evaluate from one link
 
@@ -64,4 +68,4 @@ POST /transactions accepts an X-Session header with a random UUID. Treat it as a
 
 Install CPU dependencies in the same environment using `python -m pip install -r requirements-ml.txt --extra-index-url https://download.pytorch.org/whl/cpu`. Use only trusted local artifacts. Run `python -m fraudshield.cli doctor`, then replace doctor with ingest, features, train, calibrate, select and replay in order. Default fixture mode generates 4,000 rows for pipeline checks only. Its outputs stay in ignored artifacts/fixture. No model is served automatically.
 
-For a full run first verify access and terms at [Kaggle](https://www.kaggle.com/datasets/kartik2112/fraud-detection). Put fraudTrain.csv and fraudTest.csv under data/raw/sparkov. Set DATA_TERMS and DATA_RETRIEVED to the verified terms and retrieval date. Append `--config full` to every command. Review reports/data_manifest.json, windows.json, experiments.csv and policy.json. Freeze the run, then run `python -m fraudshield.cli evaluate --config full` once for reports/evaluation.json and pr.csv. Keep raw data and artifacts private. No Sparkov data was available during development. See PROGRESS.md for release gaps.
+For a full run first verify access and terms at [Kaggle](https://www.kaggle.com/datasets/kartik2112/fraud-detection). Put fraudTrain.csv and fraudTest.csv under data/raw/sparkov. Set DATA_TERMS and DATA_RETRIEVED to the verified terms and retrieval date. Append `--config full` to every command. Review reports/data_manifest.json, windows.json, experiments.csv and policy.json. Freeze the run, then run `python -m fraudshield.cli evaluate --config full` once for reports/evaluation.json and pr.csv. Keep raw data and artifacts private. The hosted tree uses a separate training script documented in deploy/README.md. See PROGRESS.md for release gaps.
