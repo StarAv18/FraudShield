@@ -64,6 +64,12 @@ def main():
             return 1
         if not running:
             return 0
+        if os.getenv("SPARKOV_V2_PARTS"):
+            installer = subprocess.Popen([sys.executable, "-m", "fraudshield.sparkov_bundle"])
+            processes.append(installer)
+            if installer.wait(timeout=60) != 0:
+                return 1
+            processes.remove(installer)
         processes.append(
             subprocess.Popen(
                 ["uvicorn", "fraudshield.api:app", "--host", "127.0.0.1",

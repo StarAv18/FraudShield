@@ -44,3 +44,13 @@ The tree fitted all 1,296,675 train rows. On 555,719 separate test rows
 ROC AUC was 0.9892 and average precision 0.7980 (0.386% fraud).
 Scores reflect training leaf frequencies on synthetic data. They are
 unsuitable for real payment decisions.
+
+### Calibrated scoring upgrade
+
+The [v2 reliability report](../reports/sparkov-reliability.md) compares the
+calibrated booster with the original tree. The Render supervisor verifies the
+private asset checksum and installs version `boosted-2` in Neon before serving
+traffic. A mismatch fails startup rather than silently scoring with unrelated
+weights. The installed database row is immutable. To roll back the model,
+deploy the last working image without the v2 bundle configuration. Keep the
+original `tree-1` row intact. The simulation checkout still uses fixture rules.

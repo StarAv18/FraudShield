@@ -4,6 +4,7 @@ import os
 import secrets
 import time
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 from typing import Literal
 from uuid import UUID
 
@@ -13,6 +14,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from .features import action, fixture, vector
+from .sparkov_bundle import VERSION, score_boosted
 
 db = sa.create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True)
 meta = sa.MetaData()
@@ -95,6 +97,8 @@ def ready():
             c.execute(table.select().limit(0))
     if cfg["mode"] != "FIXTURE" or not os.getenv("ANALYST_KEY"):
         raise HTTPException(503)
+    if os.getenv("SPARKOV_V2_PARTS") and load_model(VERSION) is None:
+        raise HTTPException(503, "Model not ready")
     return {"mode": "FIXTURE", "cards": cards, "shops": shops, "policy": cfg}
 
 
@@ -312,20 +316,36 @@ async def stream(
     )
 
 
+@lru_cache(maxsize=2)
+def load_model(version):
+    with db.connect() as connection:
+        return connection.scalar(
+            sa.text("SELECT payload FROM sparkov_models WHERE version = :v"),
+            {"v": version},
+        )
+
+
 @app.get("/model")
 def sparkov(amount: float = 100, hour: int = 12, category: str = "grocery_pos"):
-    """Score a synthetic example with the private, versioned Sparkov tree."""
+    """Score a synthetic example with the active versioned Neon model."""
     if not (0 <= amount <= 1_000_000 and 0 <= hour <= 23):
         raise HTTPException(422, "Invalid amount or hour")
-    with db.connect() as connection:
-        model = connection.scalar(
-            sa.text("SELECT payload FROM sparkov_models WHERE version = 'tree-1'")
-        )
+    version = VERSION if os.getenv("SPARKOV_V2_PARTS") else "tree-1"
+    model = load_model(version)
     if not model:
+        load_model.cache_clear()
         raise HTTPException(503, "Model unavailable")
     categories = model["categories"]
     if category not in categories:
         raise HTTPException(422, "Unknown category")
+    if version == VERSION:
+        return {
+            "score": score_boosted(model, amount, hour, category),
+            "categories": categories,
+            "metrics": model["metrics"],
+            "version": version,
+            "threshold": model["cutoff"],
+        }
     values = [amount, hour, *(category == c for c in categories)]
     index = 0
     while True:
@@ -335,6 +355,7 @@ def sparkov(amount: float = 100, hour: int = 12, category: str = "grocery_pos"):
                 "score": score,
                 "categories": categories,
                 "metrics": model["metrics"],
-                "version": "tree-1",
+                "version": version,
+                "threshold": 0.5,
             }
         index = left if values[feature] <= threshold else right

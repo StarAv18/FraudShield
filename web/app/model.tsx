@@ -151,7 +151,9 @@ function HostedModel() {
   const [result, set] = useState<{
     categories: string[];
     score: number;
-    metrics: { roc_auc: number; average_precision: number };
+    version: string;
+    threshold: number;
+    metrics: { roc_auc: number; average_precision: number; precision?: number; recall?: number; test_rows?: number };
   }>();
   const [message, status] = useState("");
   async function score(query: string) {
@@ -172,8 +174,7 @@ function HostedModel() {
       <div>
         <h2>Hosted Sparkov model</h2>
         <p>
-          Send a synthetic example to the server. This decision tree uses USD
-          amount, local hour and category. Checkout uses separate rules.
+          Send a synthetic example to the server. The model uses USD amount, local hour and category. Checkout uses separate rules.
         </p>
         <form
           onSubmit={(e) => {
@@ -242,11 +243,15 @@ function HostedModel() {
         </form>
         <p aria-live="polite">
           {message || (result && "Last fraud score · " + pct(result.score))}
+          {result && !message && <> · {result.score >= result.threshold ? "Flagged" : "Not flagged"}</>}
         </p>
         {result && (
           <small>
             Held-out ROC AUC {result.metrics.roc_auc.toFixed(4)} · Average
             precision {result.metrics.average_precision.toFixed(4)}
+            {result.metrics.precision != null && result.metrics.recall != null && (
+              <> · Precision {pct(result.metrics.precision)} · Recall {pct(result.metrics.recall)} at cutoff {pct(result.threshold)}</>
+            )}
           </small>
         )}
       </div>

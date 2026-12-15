@@ -4,7 +4,7 @@ Developed by **Aman Kumar · IIT Delhi**
 
 [Try the trained model on Render](https://fraudshield-demo-xp7b.onrender.com/#model) · [Training and deployment details](deploy/README.md#hosted-sparkov-scoring)
 
-The hosted decision tree trained on 1,296,675 Sparkov transactions. On the separate 555,719-row synthetic test set it achieved ROC AUC 0.9892 and average precision 0.7980. At a 0.50 cutoff, it reached **99.80% accuracy**, **68.86% fraud recall**, and **77.61% precision** (1,477 true positives, 426 false positives, and 668 missed fraud cases). Approving every payment would already score 99.61% accuracy while catching no fraud.
+The calibrated Sparkov model improved from **77.61% to 81.46% precision** and **68.86% to 71.28% fraud recall** on 555,719 simulated test transactions. It caught 52 more fraud cases and made 78 fewer false alerts. Accuracy was **99.83%** at the validation-selected cutoff of 0.4286. [Benchmark, calibration and caveats](reports/sparkov-reliability.md).
 
 Select an amount, hour and category in Hosted Sparkov model to score a synthetic example without uploading a file. Checkout still uses fixed rules.
 
