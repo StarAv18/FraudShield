@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+sqlalchemy
+alembic
+psycopg[binary]
+pytest
+httpx
+pandas
+scikit-learn
+xgboost-cpu
+ruff
