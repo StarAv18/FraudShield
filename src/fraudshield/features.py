@@ -1,4 +1,4 @@
-from math import radians, sin, cos, asin, sqrt, pi, log1p
+from math import asin, cos, log1p, pi, radians, sin, sqrt
 
 
 def vector(t, amount, merchant, category, home, location, history, fallback=50):
@@ -12,21 +12,21 @@ def vector(t, amount, merchant, category, home, location, history, fallback=50):
         sqrt(min(1, sin((x - u) / 2) ** 2 + cos(x) * cos(u) * sin((y - v) / 2) ** 2))
     )
     h = t.hour * pi / 12
-    return dict(
-        category=category,
-        log_amount=log1p(amount),
-        hour_sin=sin(h),
-        hour_cos=cos(h),
-        weekday=t.weekday(),
-        km=dist,
-        five=sum(age <= 300 for age, *_ in prior),
-        day=sum(age <= 86400 for age, *_ in prior),
-        gap=min((age for age, *_ in prior), default=-1),
-        mean=mean,
-        ratio=amount / max(mean, 0.01),
-        cold=int(not recent),
-        new=int(all(m != merchant for _, _, m in prior)),
-    )
+    return {
+        "category": category,
+        "log_amount": log1p(amount),
+        "hour_sin": sin(h),
+        "hour_cos": cos(h),
+        "weekday": t.weekday(),
+        "km": dist,
+        "five": sum(age <= 300 for age, *_ in prior),
+        "day": sum(age <= 86400 for age, *_ in prior),
+        "gap": min((age for age, *_ in prior), default=-1),
+        "mean": mean,
+        "ratio": amount / max(mean, 0.01),
+        "cold": int(not recent),
+        "new": int(all(m != merchant for _, _, m in prior)),
+    }
 
 
 def fixture(f):

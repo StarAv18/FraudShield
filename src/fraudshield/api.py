@@ -1,12 +1,18 @@
-import json, os, time, secrets, asyncio
-from datetime import datetime, timezone, timedelta
-from uuid import UUID
+import asyncio
+import json
+import os
+import secrets
+import time
+from datetime import UTC, datetime, timedelta
 from typing import Literal
-from fastapi import FastAPI, Header, HTTPException, Depends, Request
-from fastapi.responses import StreamingResponse, JSONResponse
-from pydantic import BaseModel, Field, AwareDatetime, ConfigDict
+from uuid import UUID
+
 import sqlalchemy as sa
-from .features import vector, fixture, action
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+
+from .features import action, fixture, vector
 
 db = sa.create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True)
 meta = sa.MetaData()
@@ -43,7 +49,8 @@ shops = {
     "Pacific Air": ["Travel", 34, -118],
     "Nova Market": ["Retail", 37, -122],
 }
-cfg = json.load(open("configs/fixture.json"))
+with open("configs/fixture.json") as policy_file:
+    cfg = json.load(policy_file)
 app = FastAPI()
 
 
@@ -124,7 +131,7 @@ def create(c, s, p, label=None):
         if any(old[k] != v for k, v in x.items()):
             raise HTTPException(409, "Event ID already used")
         return old
-    t = p.event_time.astimezone(timezone.utc)
+    t = p.event_time.astimezone(UTC)
     hist = [
         (
             datetime.fromisoformat(r["event_time"]),
@@ -142,14 +149,14 @@ def create(c, s, p, label=None):
     f = vector(t, p.amount_cents / 100, m, shops[m][0], cards[card], shops[m][1:], hist)
     try:
         score, parts = fixture(f)
-    except Exception:
-        raise HTTPException(503, "Scoring unavailable")
+    except Exception:  # noqa: BLE001 - fail closed on any scorer error
+        raise HTTPException(503, "Scoring unavailable") from None
     a = action(score, cfg["low"], cfg["high"])
     overflow = False
     if a == "Review":
         count = sum(
             r["action"] == "Review"
-            and datetime.fromisoformat(r["event_time"]).astimezone(timezone.utc).date()
+            and datetime.fromisoformat(r["event_time"]).astimezone(UTC).date()
             == t.date()
             for r in c.scalars(sa.select(events.c.body).where(events.c.sid == s))
         )
@@ -201,7 +208,7 @@ def seed(s=Depends(session)):
                 s,
                 Purchase(
                     event_id=UUID(int=i + 1),
-                    event_time=datetime(2026, 1, 5, 8, tzinfo=timezone.utc)
+                    event_time=datetime(2026, 1, 5, 8, tzinfo=UTC)
                     + timedelta(minutes=minute),
                     amount_cents=amt * 100,
                     merchant_id=list(shops)[shop],
@@ -272,9 +279,7 @@ def review(r: Review, s=Depends(session)):
         )
         if n != r.version:
             raise HTTPException(409, "Refresh stale review")
-        body = dict(
-            **r.model_dump(mode="json"), at=datetime.now(timezone.utc).isoformat()
-        )
+        body = dict(**r.model_dump(mode="json"), at=datetime.now(UTC).isoformat())
         c.execute(reviews.insert().values(sid=s, eid=e, version=n, body=body))
         bump(c, s)
         return body

@@ -1,0 +1,12 @@
+# Fixture run • 2026-12-15
+
+Linux cloud machine, AMD EPYC 9V45, Python 3.11.18, Node 24.22.3, PostgreSQL 16.10, Uvicorn single process, local HTTP. Reproduce with README development setup and python scripts/load.py. Each run has 20 warmups, 100 isolated sessions, repeated UTC time, 1,000 unique payment IDs and rule explanations. [Raw results](load.json) include client peak memory. No estimate of end-user internet latency or trained-model speed follows from these measurements.
+
+|Concurrency|p50 ms|p95 ms|p99 ms|Requests/s|Errors|
+|---|---:|---:|---:|---:|---:|
+|1|3.43|5.06|7.39|267.64|0|
+|10|28.09|39.48|45.71|351.23|0|
+
+Nine pytest cases passed. test_concurrency sent 20 copies and observed one persisted decision. test_failure forced a scorer exception and verified 503 with an empty feed. test_review checked unauthenticated and stale writes. test_history checked ties, future events, edges and zero mean. Other checks cover validation, changed IDs, late arrivals, session isolation and thresholds. Starlette warned about future TestClient HTTPX support.
+
+Chromium smoke passed on static and API builds. An initial immediate viewport assertion failed during chart resize. Waiting 500 ms for layout before checking width fixed the smoke timing. No proof of uninterrupted streaming, outage recovery, trained scoring, server peak memory, or production suitability. The public site stores records only on the visitor's device.

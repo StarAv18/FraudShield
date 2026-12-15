@@ -1,1 +1,14 @@
-M01, M07–M08: fixture paths implemented. Static browser smoke passed. M02–06 full run blocked by Kaggle access. M09–10 in progress.
+# FraudShield • 2026-12-15
+
+|Milestone|Evidence and remaining work|
+|---|---|
+|M01|FastAPI, Alembic PostgreSQL and Next.js. Six seeded cases. Static Pages branch built.|
+|M02|Sparkov access denied by cloud proxy, HTTP 403. Full ingest and licence verification pending.|
+|M03|History and replay tests passed on generated rows. Full-size parity pending.|
+|M04|84 generated-data fold runs across baselines, ablation, candidates and repeated seeds. No benchmark scores.|
+|M05|Offline blend, sigmoid, budget sweep exercised. No authorized policy selected for live use.|
+|M06|Full evaluation, slices and paired day cost intervals implemented but unrun. No holdout report or measured plots.|
+|M07|Fixture API and review tests passed. Session-level locking. Catalog in code. No trained-bundle endpoint, TreeSHAP or trained replay.|
+|M08|Browser smoke passed. Static reviews simulated. Lab uses six labelled scenarios. No measured curve dashboard.|
+|M09|See reports/reliability.md. More outage, drift and browser reconnection drills needed.|
+|M10|Public release is browser-only. Server is private. No public database, external payments or automatic retraining.|
