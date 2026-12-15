@@ -20,6 +20,8 @@ The booster uses amount, local hour, category and fractional cents derived from 
 
 The model bundle is checksummed, private, and versioned in Neon. Input validation, immutable database installation and scoring parity are covered by tests. Checkout remains a separate rules-based simulation. R² here is a descriptive squared-error statistic on binary probabilities, not the primary classification metric.
 
+A paired day-level bootstrap on the reused benchmark gave a 95% interval of **+2.14 to +5.00 percentage points for precision** and **+1.63 to +3.99 points for recall**. Average precision improved in four of seven test months, not all seven. This quantifies variation within Sparkov only; an unseen dataset or future period is still needed before broader claims.
+
 ## Reproduce privately
 
 With Python 3.12, use pandas 3.1.2, NumPy 2.5.5, scikit-learn 1.9.1 and xgboost-cpu 3.4.1.
