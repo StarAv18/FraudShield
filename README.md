@@ -4,7 +4,9 @@ Developed by **Aman Kumar · IIT Delhi**
 
 [Try the trained model on Render](https://fraudshield-demo-xp7b.onrender.com/#model) · [Training and deployment details](deploy/README.md#hosted-sparkov-scoring)
 
-The hosted decision tree trained on 1,296,675 Sparkov transactions. On the separate 555,719-row synthetic test set it achieved ROC AUC 0.9892 and average precision 0.7980. Select an amount, hour and category in Hosted Sparkov model to score a synthetic example without uploading a file. Checkout still uses fixed rules.
+The hosted decision tree trained on 1,296,675 Sparkov transactions. On the separate 555,719-row synthetic test set it achieved ROC AUC 0.9892 and average precision 0.7980. At a 0.50 cutoff, it reached **99.80% accuracy**, **68.86% fraud recall**, and **77.61% precision** (1,477 true positives, 426 false positives, and 668 missed fraud cases). Approving every payment would already score 99.61% accuracy while catching no fraud.
+
+Select an amount, hour and category in Hosted Sparkov model to score a synthetic example without uploading a file. Checkout still uses fixed rules.
 
 [Open Model Lab](https://starav18.github.io/FraudShield/#model) · [Public simulation](https://starav18.github.io/FraudShield/) · [Walkthrough](reports/walkthrough.mp4) · [Model card](reports/model-card.md) · [Reliability](reports/reliability.md) · [Learning notebook](notebooks/Learning.ipynb)
 
@@ -12,7 +14,7 @@ Simulate a USD purchase, inspect its risk factors, record a review and compare r
 
 ## Train and evaluate from one link
 
-Open [Model Lab](https://starav18.github.io/FraudShield/#model) on a desktop browser and choose the Sparkov ZIP. The browser reads fraudTrain.csv first, selects a threshold using the latest 20% of training events, then scores fraudTest.csv. Download the JSON report before leaving. Check the approve-all accuracy, fraud recall, precision and average precision together. No accuracy target has been verified on the uploaded archive.
+Open [Model Lab](https://starav18.github.io/FraudShield/#model) on a desktop browser and choose the Sparkov ZIP. The browser reads fraudTrain.csv first, selects a threshold using the latest 20% of training events, then scores fraudTest.csv. Download the JSON report before leaving. Check the approve-all accuracy, fraud recall, precision and average precision together. This browser experiment is separate from the hosted benchmark above.
 
 | Area | What runs | Storage |
 |---|---|---|
