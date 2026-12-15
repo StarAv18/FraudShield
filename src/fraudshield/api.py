@@ -331,5 +331,10 @@ def sparkov(amount: float = 100, hour: int = 12, category: str = "grocery_pos"):
     while True:
         feature, threshold, left, right, score = model["nodes"][index]
         if left == -1:
-            return dict(score=score, categories=categories, metrics=model["metrics"], version="tree-1")
+            return {
+                "score": score,
+                "categories": categories,
+                "metrics": model["metrics"],
+                "version": "tree-1",
+            }
         index = left if values[feature] <= threshold else right

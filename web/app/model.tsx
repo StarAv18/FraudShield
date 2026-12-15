@@ -216,7 +216,24 @@ function HostedModel() {
             {" "}
             Category{" "}
             <select name="category" defaultValue="grocery_pos">
-              {(result?.categories ?? ["grocery_pos"]).map((c) => (
+              {(
+                result?.categories ?? [
+                  "entertainment",
+                  "food_dining",
+                  "gas_transport",
+                  "grocery_net",
+                  "grocery_pos",
+                  "health_fitness",
+                  "home",
+                  "kids_pets",
+                  "misc_net",
+                  "misc_pos",
+                  "personal_care",
+                  "shopping_net",
+                  "shopping_pos",
+                  "travel",
+                ]
+              ).map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>

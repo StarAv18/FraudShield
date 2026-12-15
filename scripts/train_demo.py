@@ -48,12 +48,12 @@ for i in range(tree.node_count):
         ]
     )
 scores = clf.predict_proba(matrix(test, categories))[:, 1]
-metrics = dict(
-    training_rows=len(train),
-    test_rows=len(test),
-    roc_auc=roc_auc_score(truth, scores),
-    average_precision=average_precision_score(truth, scores),
-    prevalence=float(truth.mean()),
-)
+metrics = {
+    "training_rows": len(train),
+    "test_rows": len(test),
+    "roc_auc": roc_auc_score(truth, scores),
+    "average_precision": average_precision_score(truth, scores),
+    "prevalence": float(truth.mean()),
+}
 print(json.dumps(metrics), file=sys.stderr)
-print(json.dumps(dict(categories=categories, nodes=nodes, metrics=metrics)))
+print(json.dumps({"categories": categories, "nodes": nodes, "metrics": metrics}))
