@@ -26,3 +26,21 @@ or a payment processor. Never enter real customer or financial information.
 ## Model Lab deployment
 
 The public [Pages experiment](https://starav18.github.io/FraudShield/#model) and the Render build include the same browser worker. On an existing Render service with manual deployment enabled, deploy the newest main commit and check /api/health/ready and /#model. The new feature sends no dataset or model to Neon and needs no schema change. Keep the existing dedicated DATABASE_URL and ANALYST_KEY bindings. The repository blueprint alone cannot establish the state of an existing deployment.
+
+## Hosted Sparkov scoring
+
+Render Model Lab calls GET /api/model?amount=100&hour=12&category=grocery_pos.
+Only the checkout uses fixture rules. Hosted examples go to the server and may
+appear in logs. Use synthetic inputs only. The separate ZIP worker stays local.
+
+Train with pandas 3.1.2 and scikit-learn 1.9.1 using
+`python scripts/train_demo.py /private/archive.zip > /private/tree.json`.
+Source is kartik2112/fraud-detection on Kaggle (CC0), archive SHA256
+4e32829b9ba5a6b17af707c513c15204011044df0e8971e431cedca3d8c0a8a1.
+In the dedicated Neon database create
+`CREATE TABLE sparkov_models(version text PRIMARY KEY, payload jsonb NOT NULL)`
+and insert version tree-1 with the JSON as a bound payload parameter.
+The tree fitted all 1,296,675 train rows. On 555,719 separate test rows
+ROC AUC was 0.9892 and average precision 0.7980 (0.386% fraud).
+Scores reflect training leaf frequencies on synthetic data. They are
+unsuitable for real payment decisions.

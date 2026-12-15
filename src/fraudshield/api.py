@@ -310,3 +310,26 @@ async def stream(
     return StreamingResponse(
         changes(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"}
     )
+
+
+@app.get("/model")
+def sparkov(amount: float = 100, hour: int = 12, category: str = "grocery_pos"):
+    """Score a synthetic example with the private, versioned Sparkov tree."""
+    if not (0 <= amount <= 1_000_000 and 0 <= hour <= 23):
+        raise HTTPException(422, "Invalid amount or hour")
+    with db.connect() as connection:
+        model = connection.scalar(
+            sa.text("SELECT payload FROM sparkov_models WHERE version = 'tree-1'")
+        )
+    if not model:
+        raise HTTPException(503, "Model unavailable")
+    categories = model["categories"]
+    if category not in categories:
+        raise HTTPException(422, "Unknown category")
+    values = [amount, hour, *(category == c for c in categories)]
+    index = 0
+    while True:
+        feature, threshold, left, right, score = model["nodes"][index]
+        if left == -1:
+            return dict(score=score, categories=categories, metrics=model["metrics"], version="tree-1")
+        index = left if values[feature] <= threshold else right

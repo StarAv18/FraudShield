@@ -1,3 +1,4 @@
+import { pages } from "./demo";
 import { useEffect, useRef, useState } from "react";
 import type { evaluate } from "./experiment";
 type Report = ReturnType<typeof evaluate>;
@@ -36,6 +37,7 @@ export default function Model() {
   }
   return (
     <>
+      {!pages && <HostedModel />}
       <section className="experiment">
         <div>
           <h2>Sparkov · private evaluation</h2>
@@ -142,5 +144,95 @@ export default function Model() {
         </small>
       </section>
     </>
+  );
+}
+
+function HostedModel() {
+  const [result, set] = useState<{
+    categories: string[];
+    score: number;
+    metrics: { roc_auc: number; average_precision: number };
+  }>();
+  const [message, status] = useState("");
+  async function score(query: string) {
+    status("Scoring…");
+    try {
+      const response = await fetch("/api/model?" + query, {
+        cache: "no-store",
+      });
+      if (!response.ok) throw Error();
+      set(await response.json());
+      status("");
+    } catch {
+      status("Hosted model unavailable. Try again later.");
+    }
+  }
+  return (
+    <section className="experiment">
+      <div>
+        <h2>Hosted Sparkov model</h2>
+        <p>
+          Send a synthetic example to the server. This decision tree uses USD
+          amount, local hour and category. Checkout uses separate rules.
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void score(
+              new URLSearchParams(
+                Array.from(
+                  new FormData(e.currentTarget),
+                  ([k, v]) => [k, String(v)] as [string, string],
+                ),
+              ).toString(),
+            );
+          }}
+        >
+          <label>
+            USD{" "}
+            <input
+              required
+              type="number"
+              name="amount"
+              min="0"
+              max="1000000"
+              step="0.01"
+              defaultValue="100"
+            />
+          </label>
+          <label>
+            {" "}
+            Hour{" "}
+            <input
+              required
+              type="number"
+              name="hour"
+              min="0"
+              max="23"
+              defaultValue="12"
+            />
+          </label>
+          <label>
+            {" "}
+            Category{" "}
+            <select name="category" defaultValue="grocery_pos">
+              {(result?.categories ?? ["grocery_pos"]).map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+          <button disabled={message === "Scoring…"}>Score example</button>
+        </form>
+        <p aria-live="polite">
+          {message || (result && "Last fraud score · " + pct(result.score))}
+        </p>
+        {result && (
+          <small>
+            Held-out ROC AUC {result.metrics.roc_auc.toFixed(4)} · Average
+            precision {result.metrics.average_precision.toFixed(4)}
+          </small>
+        )}
+      </div>
+    </section>
   );
 }
