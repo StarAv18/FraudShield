@@ -1,4 +1,5 @@
 # Milestones
+- [x] Sparkov 5 • past-payment context, calibrated ensemble, immutable Neon release and [timing checks](final_test_report.md)
 - [x] Baseline registry, architecture and source audit
 - [x] Shared features and data checks
 - [x] Selection and validation

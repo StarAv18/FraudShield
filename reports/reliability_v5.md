@@ -9,3 +9,7 @@ The [previous release](v4_release.json) and [current release](release.json) cove
 For each of 556 sampled test rows the package builder checks that the reference score plus signed contributions recovers the final probability. Four paired permutation paths produce approximate contributions. Reference choice and correlated features affect attribution. The timing in the manifest covers raw scoring only. Checkout includes explanations, history and persistence.
 
 The installer verifies the pinned checksum and stored envelope. An invalid model holds payments when storage is available. Keep the previous row for rollback.
+
+## Selection tradeoffs
+
+The updated standalone LightGBM achieved higher historical F1 (91.64%) and 72 fewer false alerts than the selected ensemble, with three additional misses. The selection window favored the ensemble on cost and the weighted objective. The exploratory equal blend excluding MLP showed a still lower simulated cost ($4,682.13), with weaker average precision and Brier score on the historical file. Equal-weight ablations were outside the prespecified candidate set. Review those alternatives on fresh data before changing the policy. [Full comparison](model_comparison.md) and [checkout timings](final_test_report.md).

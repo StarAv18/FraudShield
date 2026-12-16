@@ -1,3 +1,24 @@
+# Release acceptance • sparkov-5
+
+26 backend tests passed locally including the private release and exact agreement between batched tree path scores and independent scoring at 560 permutation steps. Public CI omits the two private integration tests. The Starlette TestClient deprecation warning remains. Recomputed sampled importance matched the packaged values within 1e-12 on 556 historical rows.
+
+## Local checkout latency
+
+Single Uvicorn process, local PostgreSQL, 100 synthetic sessions, 20 warmups per run and 1,000 measured requests per row. Repeated same-second transactions exclude history growth from the feature calculation. All new runs had zero HTTP or missing-score errors. Host contention varies. These numbers exclude Render wake-up and external database latency.
+
+|Version|Concurrency|p50 ms|p95 ms|p99 ms|Requests/s|
+|---|---:|---:|---:|---:|---:|
+|[v4](ml_load.json)|1|6.63|9.94|12.44|139.0|
+|[v5 initial](v5_initial_load.json)|1|40.74|51.64|84.60|23.3|
+|[v5 optimized](v5_load.json)|1|13.76|20.81|33.28|65.6|
+|v4|10|59.01|93.48|112.40|162.1|
+|v5 initial|10|448.09|625.23|712.61|22.2|
+|v5 optimized|10|141.00|212.54|239.22|68.3|
+
+The optimized explainer evaluates feature substitutions together in each tree. At concurrency one, median latency fell by 66% compared with the initial blend. Checkout still takes longer than v4. The [deployment record](deployment_verification.md) covers live functionality.
+
+---
+
 # Release acceptance • sparkov-4
 ## Local
 - PostgreSQL 16, Python 3.11. 24 pytest cases passed including the private artifact integration. CI omits that case unless the private artifact is supplied. Tests cover edge thresholds, schema/version/weight corruption, clock ties, unknown inputs, replay, concurrent copies, mocked database interruption, feature parity, explanation reconstruction, challenge retries, expiry and full queues. A Starlette TestClient deprecation warning remains.

@@ -61,7 +61,7 @@ Alerts include verification and blocks. Of 382 legitimate alerts, 365 would ente
 
 Average precision improved from 0.9518 to 0.9822 and Brier score fell from 0.000571 to 0.000258. The 1,296,675 training-period transactions include separate windows for fitting, blending, calibration and policy selection. The historical test period is synthetic and has been evaluated before. Performance on new customers and real payments remains unknown. Only 16 test transactions had no previous history.
 
-[Release details](reports/reliability_v5.md) · [Validation](reports/validation.json) · [Model comparison](reports/comparison.json) · [Explanations](reports/shap.png) · [Manifest](reports/release.json)
+[Release details](reports/reliability_v5.md) · [Validation](reports/validation.json) · [Model comparison](reports/model_comparison.md) · [Explanations](reports/shap.png) · [Manifest](reports/release.json)
 
 ## Reproduce and study
 
