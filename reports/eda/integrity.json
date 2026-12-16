@@ -1,0 +1,23 @@
+{
+  "fraudTrain.csv": {
+    "sha256": "fd7139200dbfcbed0b6742bbe05a4f1abce532c4fef20918228a651647a3e75d",
+    "rows": 1296675,
+    "frauds": 7506,
+    "rate": 0.005788651743883394,
+    "nulls": 0,
+    "inversions": 1,
+    "start": "2019-01-01 00:00:18",
+    "end": "2020-06-21 12:13:37"
+  },
+  "fraudTest.csv": {
+    "sha256": "12d553ab19440c752d2531ee1af44bb64f12cc3d3839f1649f19e81c230545f0",
+    "rows": 555719,
+    "frauds": 2145,
+    "rate": 0.0038598644278853163,
+    "nulls": 0,
+    "inversions": 0,
+    "start": "2020-06-21 12:14:25",
+    "end": "2020-12-31 23:59:34"
+  },
+  "duplicate_ids": 0
+}

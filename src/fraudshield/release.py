@@ -1,0 +1,112 @@
+"""Portable typed inference. Data-only JSON, no executable deserialization."""
+
+from bisect import bisect_right
+from math import comb, copysign, exp, log, log1p
+from struct import pack, unpack
+
+from .stream import NAMES
+
+
+def f32(x):
+    return unpack("f", pack("f", x))[0]
+
+
+def sigmoid(x):
+    return 1 / (1 + exp(-max(-80, min(80, x))))
+
+
+def dot(a, b):
+    return sum(i * j for i, j in zip(a, b, strict=True))
+
+
+def branch(node, x, strict):
+    i, s, l, r = node
+    return l if (x[i] < s if strict else x[i] <= s) else r
+
+
+def raw(model, x):
+    typ = model["kind"]
+    if typ in ("MLP", "Logistic"):
+        z = [
+            (copysign(log1p(abs(v)), v) - m) / s
+            for v, m, s in zip(x, model["mu"], model["sd"], strict=True)
+        ]
+        for w, b in model["layers"]:
+            z = [dot(row, z) + bias for row, bias in zip(w, b, strict=True)]
+            if len(z) > 1:
+                z = [max(0, j) for j in z]
+        return sigmoid(z[0])
+    value = model["bias"]
+    for tree in model["trees"]:
+        node = tree[0]
+        while node[0] != -1:
+            node = tree[branch(node, x, typ == "XGBoost")]
+        value += node[1]
+    return value if typ == "Forest" else sigmoid(value)
+
+
+def calibrate(c, p):
+    if c["kind"] == "platt":
+        p = max(1e-7, min(1 - 1e-7, p))
+        return sigmoid(c["a"] * log(p / (1 - p)) + c["b"])
+    x, y = c["x"], c["y"]
+    j = bisect_right(x, p)
+    if j == 0:
+        return y[0]
+    if j == len(x):
+        return y[-1]
+    return y[j - 1] + (p - x[j - 1]) * (y[j] - y[j - 1]) / (x[j] - x[j - 1])
+
+
+def explain_tree(model, x, reference):
+    # Exact Shapley values relative to one background row. Each leaf requires
+    # some features to come from x and others from reference.
+    values = [0.0] * len(x)
+    strict = model["kind"] == "XGBoost"
+
+    def visit(tree, k, pos, neg):
+        node = tree[k]
+        if node[0] == -1:
+            n = len(pos) + len(neg)
+            if not n:
+                return
+            share = node[1] / comb(n, len(pos))
+            for i in pos:
+                values[i] += share / len(pos)
+            for i in neg:
+                values[i] -= share / len(neg)
+            return
+        i = node[0]
+        a, b = branch(node, x, strict), branch(node, reference, strict)
+        if a == b or i in pos:
+            visit(tree, a, pos, neg)
+        elif i in neg:
+            visit(tree, b, pos, neg)
+        else:
+            visit(tree, a, pos | {i}, neg)
+            visit(tree, b, pos, neg | {i})
+
+    for tree in model["trees"]:
+        visit(tree, 0, set(), set())
+    return values
+
+
+def infer(bundle, features, explain=True):
+    x = list(map(f32, features))
+    models = bundle["models"]
+    scores = {k: raw(m, x) for k, m in models.items()}
+    scores["Ensemble"] = sum(scores[k] * v for k, v in bundle["weights"].items())
+    name = bundle["champion"]
+    reasons = {}
+    if explain and name in models and "trees" in models[name]:
+        reasons = dict(
+            zip(NAMES, explain_tree(models[name], x, bundle["reference"]), strict=True)
+        )
+    return {
+        "score": calibrate(bundle["calibration"][name], scores[name]),
+        "individual": scores,
+        "reasons": reasons,
+        "model_version": bundle["version"],
+        "champion": name,
+        "weights": bundle["weights"],
+    }
