@@ -16,8 +16,22 @@ export type Input = {
 };
 export type Decision = Input & {
   score: number;
+  score_type?: string;
+  model_version?: string;
+  status?: string;
+  checks?: { at: string; outcome: string; result: string }[];
+  individual?: Record<string, number>;
+  weights?: Record<string, number>;
   action: string;
-  features: { mean: number; five: number; day: number };
+  features: {
+    mean: number;
+    five: number;
+    day: number;
+    category?: string;
+    km?: number;
+    geo_delta?: number;
+    new_merchant?: number;
+  };
   reasons: Record<string, number>;
   label?: number;
   elapsed_ms: number;
@@ -105,12 +119,7 @@ function local(path: string, sid: string, body: any) {
       label,
       score,
       overflow,
-      action:
-        score >= 0.8
-          ? "Block"
-          : score >= 0.4
-            ? "Review"
-            : "Approve",
+      action: score >= 0.8 ? "Block" : score >= 0.4 ? "Review" : "Approve",
       features: {
         five,
         mean,

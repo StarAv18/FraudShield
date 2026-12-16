@@ -73,12 +73,14 @@ def test_verify(client, monkeypatch, outcome):
     r = client.post("/transactions", json=p).json()
     assert r["action"] == "Review"
     if outcome == "expired":
-        with api.db.begin() as db:
-            db.execute(
-                api.events.update()
-                .where(api.events.c.eid == p["event_id"])
-                .values(body=r | {"expires": "2001-01-01T00:00:00Z"})
-            )
+        import datetime
+
+        class Future(datetime.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return super().now(tz) + datetime.timedelta(minutes=6)
+
+        monkeypatch.setattr(api, "datetime", Future)
     for n in range(1, 4 if outcome == "fail" else 2):
         data = {
             "event_id": p["event_id"],

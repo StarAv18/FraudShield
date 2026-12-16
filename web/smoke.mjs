@@ -34,7 +34,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(500);
   assert(await page.evaluate(() => document.body.scrollWidth <= 390));
-  await click("Policy lab");
+  await click("Business impact");
   await page.locator("[type=range]").first().press("ArrowLeft");
   await page.close();
   console.log("Checkout, review, retry, refresh, mobile and lab passed");

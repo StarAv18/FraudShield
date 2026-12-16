@@ -1,4 +1,5 @@
 "use client";
+import { tabs, Ops, Flow, Compare, pending } from "./operations";
 import Model from "./model";
 import { useState, useEffect } from "react";
 import {
@@ -39,6 +40,7 @@ const time = (r: Decision) =>
   new Date(r.event_time).toISOString().slice(11, 16);
 const stamp = (n: number) => new Date(n).toISOString().slice(0, 16);
 export default function Home() {
+  const [info, setInfo] = useState<any>();
   const [rows, set] = useState<Decision[]>([]),
     [tab, go] = useState(0),
     [selected, open] = useState(""),
@@ -69,6 +71,10 @@ export default function Home() {
     }
   }
   useEffect(() => {
+    if (!pages)
+      call("model/info")
+        .then(setInfo)
+        .catch(() => error("Model information unavailable"));
     if (location.hash === "#model") go(3);
     let stream: EventSource | undefined,
       done = false;
@@ -137,7 +143,7 @@ export default function Home() {
     .reverse()
     .map((r) => ({
       time: time(r),
-      Risk: +(100 * r.score).toFixed(1),
+      Risk: r.score == null ? null : +(100 * r.score).toFixed(1),
       Amount: r.amount_cents / 100,
     }));
   const filtered = rows.filter(
@@ -156,8 +162,9 @@ export default function Home() {
             FraudShield <small>AI</small>
           </strong>
           <nav>
-            {["Overview", "Checkout", "Policy lab", "Model lab"].map((a, i) => {
-              const Icon = [Activity, ScanLine, SlidersHorizontal, Layers][i];
+            {tabs.map((a, i) => {
+              const Icon =
+                [Activity, ScanLine, SlidersHorizontal, Layers][i] || Activity;
               return (
                 <button
                   key={a}
@@ -177,7 +184,9 @@ export default function Home() {
               );
             })}
           </nav>
-          <span className="badge">{tab === 3 ? "LOCAL" : "FIXTURE"}</span>
+          <span className="badge">
+            {pages ? "Fixture" : info?.version || "Connecting"}
+          </span>
           <span className="avatar">AK</span>
         </div>
       </header>
@@ -185,20 +194,24 @@ export default function Home() {
         <div className="row">
           <span className="sub">
             Synthetic demo • USD　 /　{" "}
-            {pages ? "Browser only" : "Private workspace"}
+            {pages ? (
+              <a href="https://fraudshield-demo-xp7b.onrender.com/">
+                Fixture only · Open ML app ↗
+              </a>
+            ) : (
+              info?.champion || "Session"
+            )}
           </span>
           <span className="sub">● {status}</span>
         </div>
         <div className="row title">
           <h1>
-            {
-              [
-                "Transaction overview",
-                "Customer checkout",
-                "Policy sandbox",
-                "Model evaluation",
-              ][tab]
-            }
+            {[
+              "Transaction overview",
+              "Customer checkout",
+              "Policy sandbox",
+              "Model evaluation",
+            ][tab] || tabs[tab]}
           </h1>
           <button className="primary" onClick={() => go(tab ? 0 : 1)}>
             {tab ? "View overview" : "New transaction"} <ArrowUpRight />
@@ -227,9 +240,7 @@ export default function Home() {
                             rows.reduce((s, r) => s + r.amount_cents, 0) / 100,
                           ),
                           (((n - counts[0]) / n) * 100).toFixed(1) + "%",
-                          rows.filter(
-                            (r) => r.action === "Review" && !r.audit.length,
-                          ).length,
+                          rows.filter(pending).length,
                           (
                             rows.reduce((s, r) => s + r.elapsed_ms, 0) / n
                           ).toFixed(2) + " ms",
@@ -392,7 +403,9 @@ export default function Home() {
                     <span>{r.demo_card_id}</span>
                     <span>{time(r)}</span>
                     <span>{usd(r.amount_cents / 100)}</span>
-                    <span>{(r.score * 100).toFixed(1)}</span>
+                    <span>
+                      {r.score == null ? "—" : (r.score * 100).toFixed(1)}
+                    </span>
                     <em className={r.action}>
                       {r.action}
                       {r.audit.length ? " ✓" : ""}
@@ -435,6 +448,22 @@ export default function Home() {
                   <option key={c}>{c}</option>
                 ))}
               </select>
+              <small>
+                {info?.categories?.[shop]} ·{" "}
+                {info?.shops?.[shop]?.slice(1).join(", ")} ·{" "}
+                {info?.version || "Fixture"}
+              </small>
+              <details>
+                <summary>Previous transactions</summary>
+                {rows
+                  .filter((r) => r.demo_card_id === card)
+                  .slice(0, 10)
+                  .map((r) => (
+                    <p key={r.event_id}>
+                      {r.merchant_id} · {usd(r.amount_cents / 100)} · {time(r)}
+                    </p>
+                  ))}
+              </details>
               Amount in USD
               <input
                 required
@@ -453,7 +482,7 @@ export default function Home() {
                 onChange={(e) => tick(e.target.value)}
               />
               <button className="primary" disabled={busy}>
-                Submit payment <ArrowUpRight />
+                {busy ? "Scoring…" : "Submit payment"} <ArrowUpRight />
               </button>
             </form>
             <div className="row">
@@ -469,11 +498,15 @@ export default function Home() {
             </div>
           </section>
         ) : tab === 2 ? (
-          <Lab rows={rows.filter((r) => r.label != null)} />
+          <Lab rows={rows.filter((r) => r.label != null && r.score != null)} />
         ) : null}
         <div hidden={tab !== 3}>
+          <Compare info={info} clock={clock} />
           <Model />
         </div>
+        {tab >= 4 && (
+          <Ops key={tab} tab={tab} rows={rows} open={open} info={info} />
+        )}
         <footer className="row">
           <small>Developed by Aman Kumar · IIT Delhi</small>
           <button
@@ -492,14 +525,17 @@ export default function Home() {
         <div className="shade" onClick={() => open("")}>
           <aside onClick={(e) => e.stopPropagation()}>
             <div className="row">
-              <h2>Payment details · FIXTURE</h2>
+              <h2>Receipt · {current.model_version || "Fixture"}</h2>
               <button autoFocus aria-label="Close" onClick={() => open("")}>
                 <X />
               </button>
             </div>
             <b>{usd(current.amount_cents / 100)}</b>
             <em className={current.action}>
-              {current.action} · {+(100 * current.score).toFixed(2)}/100
+              {current.action} ·{" "}
+              {current.score == null
+                ? "Unavailable"
+                : (100 * current.score).toFixed(2) + "/100"}
             </em>
             <p>
               {current.demo_card_id} → {current.merchant_id}
@@ -509,19 +545,100 @@ export default function Home() {
               <br />
               {current.event_id}
             </small>
-            <h3>Score breakdown</h3>
-            <p>Rules v1 · base 2.5 · capped at 99 · policy v1</p>
-            {Object.entries(current.reasons).map(([k, v]) => (
-              <p className="row" key={k}>
-                {k}
-                <span>+{(100 * v).toFixed(2)}</span>
+            <p>
+              {current.elapsed_ms.toFixed(2)} ms ·{" "}
+              {current.audit.at(-1)?.outcome ||
+                current.status ||
+                current.action}
+            </p>
+            <Flow r={current} />
+            {current.status === "Verification pending" &&
+              !current.audit.length &&
+              !pages && (
+                <section>
+                  <h3>Simulated verification</h3>
+                  <p>
+                    No real codes. Five minutes and three attempts before
+                    analyst escalation.
+                  </p>
+                  {["pass", "fail"].map((result) => (
+                    <button
+                      key={result}
+                      className="primary"
+                      disabled={busy}
+                      onClick={() =>
+                        run(async () => {
+                          await call("verify", {
+                            event_id: selected,
+                            result,
+                            attempt: (current.checks?.length || 0) + 1,
+                          });
+                        })
+                      }
+                    >
+                      Simulate {result}
+                    </button>
+                  ))}
+                </section>
+              )}
+            {current.overflow && (
+              <p>Capacity exceeded · held for analyst review</p>
+            )}
+            {current.score != null && (
+              <>
+                <h3>
+                  {current.score_type === "ML"
+                    ? "LightGBM · single-reference SHAP"
+                    : "Rule contributions"}
+                </h3>
+                <p>
+                  {current.score_type === "ML"
+                    ? "Signed raw margin changes before calibration. Associations, not causes."
+                    : "Rules v1 • base 2.5 points"}
+                </p>
+                {Object.entries(current.reasons)
+                  .filter(([, v]) => v !== 0)
+                  .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+                  .map(([k, v]) => (
+                    <div className="row factor" key={k}>
+                      {k}
+                      <span style={{ color: v > 0 ? "#fba88e" : "#62e0bd" }}>
+                        {v > 0 ? "+" : ""}
+                        {(current.score_type === "ML" ? v : 100 * v).toFixed(3)}
+                      </span>
+                    </div>
+                  ))}
+                <p>
+                  30-day mean {usd(current.features.mean)} ·{" "}
+                  {current.features.day} prior in 24h · {current.features.five}{" "}
+                  in 5 minutes
+                </p>
+                {current.individual && (
+                  <>
+                    <p>
+                      {current.features.category} ·{" "}
+                      {current.features.km?.toFixed(1)} km from home · deviation{" "}
+                      {current.features.geo_delta?.toFixed(1)} km ·{" "}
+                      {current.features.new_merchant ? "New" : "Known"} merchant
+                    </p>
+                    <details>
+                      <summary>Raw predictions and blend weights</summary>
+                      {Object.entries(current.individual).map(([k, v]) => (
+                        <p key={k}>
+                          {k} · {(v * 100).toFixed(3)}% · weight{" "}
+                          {current.weights?.[k] ?? "—"}
+                        </p>
+                      ))}
+                    </details>
+                  </>
+                )}
+              </>
+            )}
+            {current.checks?.map((c) => (
+              <p key={c.at}>
+                {c.at} · {c.result} · {c.outcome}
               </p>
             ))}
-            <p>
-              30-day mean {usd(current.features.mean)} · {current.features.day}{" "}
-              prior in 24h
-            </p>
-            {current.overflow && <p>Review capacity exceeded</p>}
             <h3>Audit trail</h3>
             {current.label != null && (
               <p>Scenario truth · {current.label ? "Fraud" : "Legitimate"}</p>
@@ -554,6 +671,8 @@ export default function Home() {
               <select name="outcome">
                 <option>Legitimate</option>
                 <option>Fraud</option>
+                <option>Investigate</option>
+                <option>Verification pending</option>
               </select>
               <input
                 required
@@ -602,7 +721,11 @@ function Lab({ rows }: { rows: Decision[] }) {
       review++;
       cost += c + (r.label ? (r.amount_cents / 100) * (1 - rate / 100) : 0);
     } else {
-      if (r.score * 100 >= l) overflow++;
+      if (r.score * 100 >= l) {
+        overflow++;
+        cost += c;
+        continue;
+      }
       if (r.label) {
         miss++;
         cost += r.amount_cents / 100;
@@ -614,7 +737,7 @@ function Lab({ rows }: { rows: Decision[] }) {
       <h2>What would change?</h2>
       <p>
         Hypothetical · six labelled fixtures on one day. No model metrics.
-        Excess reviews are approved. Blocks prevent all fraud in this
+        Excess reviews remain on hold. Blocks prevent all fraud in this
         simulation.
       </p>
       {[

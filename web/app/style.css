@@ -9,7 +9,7 @@ body {
   font:
     14px Arial,
     sans-serif;
-  --lime: #b3f65b;
+  --lime: #52e4be;
   --edge: #26303e;
   --muted: #9faec1;
 }
@@ -78,7 +78,7 @@ button {
 button:hover,
 .active {
   color: var(--lime);
-  background: #b3f65b0d;
+  background: #52e4be0d;
 }
 button:disabled {
   opacity: 0.5;
@@ -113,7 +113,7 @@ em {
   font-size: 10px;
 }
 .Approve {
-  background: #b3f65b15;
+  background: #52e4be15;
   color: var(--lime);
 }
 .Block,
@@ -178,7 +178,7 @@ aside {
 }
 .stats svg {
   color: var(--lime);
-  background: #b3f65b10;
+  background: #52e4be10;
   padding: 7px;
   width: 32px;
   height: 32px;
@@ -471,4 +471,133 @@ main div[hidden] {
 .hosted [aria-live] {
   color: var(--lime);
   font-weight: bold;
+}
+
+a {
+  color: #75d9f7;
+}
+.bar {
+  flex-wrap: wrap;
+  height: auto;
+  padding-block: 15px;
+  gap: 12px;
+}
+.bar .badge {
+  margin-left: auto;
+}
+nav {
+  order: 5;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: 100%;
+  justify-content: flex-start;
+}
+nav button {
+  font-size: 13px;
+  padding: 10px;
+}
+nav button svg {
+  display: none;
+}
+button {
+  transition:
+    background 0.18s,
+    color 0.18s;
+}
+.deck {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 14px;
+  margin-block: 18px;
+}
+.deck > div {
+  padding: 16px;
+  border-radius: 12px;
+  background: #0e1724;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.deck b {
+  font-size: 18px;
+  display: block;
+  margin-top: 8px;
+}
+.deck input {
+  min-width: 0;
+  width: 100%;
+}
+.flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-block: 14px;
+}
+.flow button,
+.record {
+  border: 1px solid var(--edge);
+  padding: 10px;
+  animation: arrive 0.3s ease-out;
+}
+.record {
+  text-align: left;
+  width: 100%;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.curve {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin: 14px 0;
+  overflow: visible;
+}
+.factor {
+  margin-block: 5px;
+  border-bottom: 1px solid var(--edge);
+  padding: 4px;
+}
+summary {
+  cursor: pointer;
+  color: #72e4cd;
+  margin: 12px 0;
+}
+progress {
+  accent-color: #52e4be;
+}
+aside {
+  overflow-wrap: anywhere;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@media (max-width: 650px) {
+  nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  nav button {
+    font-size: 12px;
+    padding: 6px 2px;
+  }
+  .title {
+    flex-wrap: wrap;
+  }
+  .deck > div {
+    padding: 12px;
+  }
+  .record span {
+    min-width: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

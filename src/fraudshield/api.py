@@ -171,7 +171,8 @@ def ready():
     with db.connect() as c:
         for table in meta.tables.values():
             c.execute(table.select().limit(0))
-    if cfg["mode"] != "FIXTURE" or not os.getenv("ANALYST_KEY"):
+        c.execute(sa.text("SELECT 1 FROM verification LIMIT 0"))
+    if not os.getenv("ANALYST_KEY"):
         raise HTTPException(503)
     if os.getenv("SPARKOV_V2_PARTS") and load_model(VERSION) is None:
         raise HTTPException(503, "Model not ready")
@@ -215,7 +216,7 @@ def classify(card, m, t, amount, hist):
     rows = [
         row(at, a, k) for at, a, k in hist if int(at.timestamp()) < int(t.timestamp())
     ]
-    rows.sort(key=lambda q: q[0])
+    rows.sort(key=lambda q: (q[0], q[2], q[1]))
     rows.append(row(t, amount, m))
     values = list(replay(rows))[-1]
     result = infer(b, values)
@@ -287,6 +288,12 @@ def create(c, s, p, label=None):
             prediction = classify(card, m, t, p.amount_cents / 100, hist)
         except Exception:  # noqa: BLE001
             prediction = None
+            c.execute(
+                sa.text(
+                    "INSERT INTO model_health VALUES (:v,current_date,1) ON CONFLICT(version,day) DO UPDATE SET errors=model_health.errors+1"
+                ),
+                {"v": ACTIVE},
+            )
         if prediction is None:
             x.update(
                 score=None,
@@ -389,14 +396,14 @@ def feed(
             .order_by(reviews.c.version)
         ):
             audit.setdefault(r["event_id"], []).append(r)
+        by_id = {row["event_id"]: row for row in rows}
         for eid, body in c.execute(
             sa.text("SELECT eid,body FROM verification WHERE sid=:s ORDER BY attempt"),
             {"s": s},
         ):
-            for row in rows:
-                if row["event_id"] == eid:
-                    row["status"] = body["outcome"]
-                    row.setdefault("checks", []).append(body)
+            row = by_id[eid]
+            row["status"] = body["outcome"]
+            row.setdefault("checks", []).append(body)
     for row in rows:
         if row.get("status") == "Verification pending" and datetime.fromisoformat(
             row["expires"]
@@ -417,6 +424,20 @@ def detail(eid: str, s=Depends(session)):
         row = get(c, s, eid)
         if not row:
             raise HTTPException(404)
+        row["checks"] = list(
+            c.scalars(
+                sa.text(
+                    "select body from verification where sid=:s and eid=:e order by attempt"
+                ),
+                {"s": s, "e": eid},
+            )
+        )
+        if row["checks"]:
+            row["status"] = row["checks"][-1]["outcome"]
+        if row.get("status") == "Verification pending" and datetime.fromisoformat(
+            row["expires"]
+        ) <= datetime.now(UTC):
+            row["status"] = "Expired · pending analyst"
         return dict(
             row,
             audit=list(
@@ -638,6 +659,16 @@ def monitoring(s=Depends(session)):
     from math import log
 
     data = feed(s, limit=500)
+    with db.connect() as c:
+        outages = (
+            c.scalar(
+                sa.text(
+                    "select errors from model_health where version=:v and day=current_date"
+                ),
+                {"v": ACTIVE},
+            )
+            or 0
+        )
     live = [
         r for r in data if r.get("model_version") == ACTIVE and r["score"] is not None
     ]
@@ -660,6 +691,8 @@ def monitoring(s=Depends(session)):
         "amount_bins": bins,
         "amount_psi": round(psi, 4) if live else None,
         "api_errors_since_start": failures,
+        "holds_today": outages,
+        "health": "Ready" if ML else "Fixture",
         "reviewed": len(labels),
         "review_brier": sum((a - b) ** 2 for a, b in labels) / len(labels)
         if labels

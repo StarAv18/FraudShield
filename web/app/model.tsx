@@ -147,7 +147,7 @@ export default function Model() {
         </p>
         <small>
           Local experiment only. Closing this page clears results. The checkout
-          continues to use demo rules. Neither the archive nor a trained model
+          keeps its existing policy. No uploaded data or browser-trained model
           is published.
         </small>
       </section>
@@ -193,11 +193,11 @@ function HostedModel() {
   return (
     <section className="hosted">
       <div>
-        <h2>Hosted Sparkov model</h2>
+        <h2>Historical Sparkov models</h2>
         <p>
           Try a $24.84 synthetic purchase after a $1,063.03 payment earlier in
           the day. Score it with history, then switch models to see how the
-          alert changes. Only use fictional data. Checkout uses separate rules.
+          alert changes. Only use fictional data. Checkout uses the deployed model above.
         </p>
         <form
           inert={message === "Scoring…"}
