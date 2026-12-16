@@ -1,36 +1,62 @@
-# Hosted fixture demo: Render + Neon
-The existing GitHub Pages build stays browser-only. The Render service runs the
-Next.js and FastAPI demo together; only Next.js listens on Render's public port.
-This is a synthetic-data sandbox using fixed scoring rules, not a trained model
-or a payment processor. Never enter real customer or financial information.
-
-1. Create a **dedicated** Neon PostgreSQL project or database for FraudShield,
-   preferably in AWS Singapore for this Blueprint. Do not reuse application
-   tables or a role with access to another project's data.
-2. In Neon's connection dialog, select that database and turn **Connection pooling**
-   off. Set the resulting direct URL only as Render's secret `DATABASE_URL`.
-   Never paste it into an issue, commit, README, chat or shell history. The service
-   normalizes the PostgreSQL driver and verifies the Neon TLS certificate.
-3. Deploy the root Render Blueprint using the Free web service plan. It provisions
-   no Render database. Render generates the independent server-side `ANALYST_KEY`;
-   authorised demo operators can retrieve it from the Render dashboard to use the
-   review form. Do not publish that key.
-4. The service migrates the dedicated database at startup. Verify
-   `/api/health/ready`, open the dashboard, submit one sample purchase, confirm
-   it persists after reload, then verify review and policy sandbox using sample
-   data. The health endpoint is not proof of those workflows on its own.
-5. Add the live URL to the root README only after verification. The static Pages
-   demo does not rely on this service and remains shareable during a cold start
-   or outage. Render Free and Neon Free usage limits still apply.
-
-## Model Lab deployment
-
-The public [Pages experiment](https://starav18.github.io/FraudShield/#model) and the Render build include the same browser worker. On an existing Render service with manual deployment enabled, deploy the newest main commit and check /api/health/ready and /#model. The new feature sends no dataset or model to Neon and needs no schema change. Keep the existing dedicated DATABASE_URL and ANALYST_KEY bindings. The repository blueprint alone cannot establish the state of an existing deployment.
+# Install, serve and roll back FraudShield
 
 ## Hosted Sparkov scoring
 
+The canonical [Render service](https://fraudshield-demo-xp7b.onrender.com/) uses the existing Neon project, Dockerfile.render and deploy/start-render.py. The supervisor migrates first, checks the older XGBoost lab bundle when configured, runs FastAPI on loopback and serves the Next.js standalone build on the public port. Set DATABASE_URL to a **direct** Neon URL in Render, keep ANALYST_KEY private and at least 32 characters, and leave FRAUDSHIELD_MODE unset for ML. The supervisor requires certificate verification. Training happens elsewhere.
+
+## Local development
+
+Use Python 3.11, Node 24, PostgreSQL 16 and a dedicated empty local database. Set DATABASE_URL to a SQLAlchemy postgresql+psycopg URL. Never point tests at a deployed database. The historical bundle test removes its own local test row. Generate a random ANALYST_KEY for local tests. In a virtual environment at the repository root run
+
+```sh
+export PYTHONPATH=src
+python -m pip install -r requirements.txt
+python -m alembic upgrade head
+python -m pytest -q
+FRAUDSHIELD_MODE=FIXTURE python -m uvicorn fraudshield.api:app --port 8100 --no-access-log
+```
+
+In another terminal run `cd web && npm ci && npm run dev`. Use http://localhost:3000 and check the Fixture badge. A local demo without historical weights cannot run the historical hosted endpoints. The static private ZIP experiment allows up to 300 MiB per archive, 650 MB per CSV and 50,000 rows per day. The worker can evaluate a trusted ZIP locally. For Playwright set CHROME to your Chromium path, then from web run `node smoke.mjs http://localhost:3000` with the same local analyst key and `node model-smoke.mjs http://localhost:3000`. For ML also run `node release-smoke.mjs http://localhost:3000` in a new workspace. Never use a privileged token for the latter test.
+
+## Offline model release
+
+1. Check the CC0 [Sparkov source](https://www.kaggle.com/datasets/kartik2112/fraud-detection) against [hashes](../reports/eda/integrity.json). Keep the ZIP outside version control. Install CPU extras with `python -m pip install -r requirements-ml.txt --extra-index-url https://download.pytorch.org/whl/cpu`. Use an isolated candidate checkout. CI and the Docker service do not require these extras.
+2. To rebuild manually run each Python script in order with PYTHONPATH=src, OMP_NUM_THREADS=3 and OPENBLAS_NUM_THREADS=1. Start with `python scripts/prepare.py /private/archive.zip`, then run scripts/eda.py, candidates.py, select_release.py and package_release.py from scripts using Python at the repository root. Only load trusted, locally trained joblib files. The public repo has no private weights. Timestamps, commit references and timing measurements mean rebuilt packages have different checksums.
+3. `bash scripts/retrain.sh /private/archive.zip` automates these steps and checks regressions against the incumbent selection results. `python scripts/feedback.py` separately quarantines the latest complete analyst labels, excluding seeded scenarios. Its digest identifies the local snapshot. Do not merge automatically. Verify maturity, provenance, coverage of approvals and a legitimate sampling design. The automated rebuild currently uses Sparkov only. The legacy fraudshield.cli and standalone train_history.py experiments are separate.
+4. Assign a new version in the offline exporter for every candidate intended for an existing database. Review the changed pin, manifest, data boundaries, subgroup errors and calibration. Keep the old envelope for rollback. Run `python scripts/install_release.py` against the **local** migrated database to install the matching private package and verify byte equality. Start Uvicorn without fixture mode. Rerun tests and screenshots. Local ML must use the pin generated for that package. Never overwrite the incumbent row with a new payload.
+5. For approved promotion install the validated immutable row on Neon using the same bound-parameter installer over a trusted connection. Push the checked code and pin together. Manually deploy that commit to the existing Render service. Check ready, version, preview, payment, challenge, SSE, review and replay. Use aggregate metrics only in public reports. For static fallback build with `PAGES=1 NEXT_PUBLIC_STATIC=1 npm run build` in web and publish only out plus .nojekyll on gh-pages. Keep the Render link visible.
+6. Roll back by redeploying a compatible image and prior pinned bundle. For this release db46449 and 0d32c97 share schema v3 and sparkov-4. A pre-v3 migration runner cannot interpret revision v3. For an older rollback, build a forward-compatible recovery image retaining the latest migration files, test on a copy, and preserve audit tables. Never drop customer records. No rollback drill was run on the live database.
+
+## API contract
+
+Routes below include the frontend proxy prefix. For direct local FastAPI omit /api. Use a generated UUID in X-Session on private requests and treat it as a capability. Never send real credentials in example bodies. The server accepts up to 120 POSTs per workspace per minute per process.
+
+|Route|Meaning|
+|---|---|
+|GET /api/health/live and /api/health/ready|Process and database/model readiness|
+|GET /api/model/info and /api/model/version|Catalog, benchmark curves and compact release identity respectively|
+|POST /api/seed|Create six synthetic rows in an empty session|
+|POST /api/model/compare|Same payload and features as checkout, no payment write|
+|POST /api/transactions|Return original on identical retry. Changed body or a late arrival conflicts. Review requires verification or escalation|
+|GET /api/transactions and /api/transactions/{id}|Search with q, action, offset, limit ≤500. Receipts contain attempts and audit history|
+|POST /api/verify|event_id, attempt starting at 1, result pass or fail. Five-minute window from processing time. Third failure escalates|
+|POST /api/reviews|Bearer analyst credential, event_id, version (existing review count), note and outcome Fraud, Legitimate, Investigate or Verification pending|
+|GET /api/stream?workspace=UUID|SSE revision invalidations. Avoid logging capability URLs|
+|GET /api/monitoring|Last 500 events, PSI, latency, missing scores, errors, reviewed Brier and status|
+|GET /api/model|Historical scores only. Synthetic query values may appear in access logs|
+
+Example checkout JSON
+
+```json
+{"event_id":"00000000-0000-4000-8000-000000000099","demo_card_id":"Maya Chen","merchant_id":"Blue Bottle","amount_cents":70000,"event_time":"2026-01-06T23:00:00Z"}
+```
+
+Malformed input returns 422, unauthorized review 403, stale versions 409 and excessive calls 429. On timeouts preserve the event ID. With a database interruption return 503 and retry. A stored Hold is a durable original receipt and requires investigation. No real processing occurs.
+
+## Historical lab releases
+
 Render Model Lab calls GET /api/model?amount=100&hour=12&category=grocery_pos.
-Only the checkout uses fixture rules. Hosted examples go to the server and may
+This legacy endpoint is separate from ML checkout. Hosted examples go to the server and may
 appear in logs. Use synthetic inputs only. The separate ZIP worker stays local.
 
 Train with pandas 3.1.2 and scikit-learn 1.9.1 using
@@ -53,11 +79,11 @@ private asset checksum and installs version `boosted-2` in Neon before serving
 traffic. A mismatch fails startup rather than silently scoring with unrelated
 weights. The installed database row is immutable. To roll back the model,
 deploy the last working image without the v2 bundle configuration. Keep the
-original `tree-1` row intact. The simulation checkout still uses fixture rules.
+original `tree-1` row intact. These rows remain available in the historical lab.
 
 ### Optional LightGBM scorer
 
-Use the Model Lab selector or append `&engine=lightgbm` to the example query.
+Use the historical Model Lab selector or append `&engine=lightgbm` to the example query.
 The separate Neon row `boost-2` stores 110 LightGBM trees. Keep the calibrated
 XGBoost row `boosted-2` intact. Reproduce the private payload with LightGBM
 4.7.0 and the dependencies above using
@@ -68,7 +94,7 @@ nighttime flag from the hour. Scores have no separate calibration step.
 
 ### History model
 
-The Render form starts with LightGBM + history. Existing callers without an engine parameter retain the previous default. For a synthetic example use
+The historical form starts with LightGBM + history. Existing callers without an engine parameter retain the previous default. For a synthetic example use
 `GET /api/model?engine=history&amount=24.84&hour=22&category=health_fitness&minutes=1120&previous=21.69&recent=0&day=4&week=29&average=160.27&peak_day=1063.03&peak_week=1063.03`.
 Use only synthetic aggregates. Query strings may be logged. No card ID is required.
 

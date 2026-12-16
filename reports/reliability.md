@@ -1,3 +1,5 @@
+> Historical fixture report. See [current comparison](model_comparison.md) and [live deployment](deployment_verification.md).
+
 # Fixture run • 2026-12-15
 
 Linux cloud machine, AMD EPYC 9V45, Python 3.11.18, Node 24.22.3, PostgreSQL 16.10, Uvicorn single process, local HTTP. Reproduce with README development setup and python scripts/load.py. Each run has 20 warmups, 100 isolated sessions, repeated UTC time, 1,000 unique payment IDs and rule explanations. [Raw results](load.json) include client peak memory. No estimate of end-user internet latency or trained-model speed follows from these measurements.

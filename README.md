@@ -1,85 +1,69 @@
 # FraudShield AI
 
-Developed by **Aman Kumar · IIT Delhi**
+**[Open the live ML payment simulator](https://fraudshield-demo-xp7b.onrender.com/)** · [Compare models](https://fraudshield-demo-xp7b.onrender.com/#model) · [Learning notebook](notebooks/Learning.ipynb) · [100 interview questions](docs/INTERVIEW_PREPARATION.md)
 
-**[Launch live FraudShield demo → Model Lab](https://fraudshield-demo-xp7b.onrender.com/#model)** · [Training and deployment details](deploy/README.md#hosted-sparkov-scoring)
+Developed by **Aman Kumar · IIT Delhi** with Codex implementation assistance.
 
-FraudShield is a full-stack fraud detection lab for synthetic card payments. Compare machine learning models, simulate checkout decisions, investigate flagged purchases and record analyst reviews. The Next.js interface calls FastAPI on Render and stores demo transactions, reviews and versioned models in Neon PostgreSQL.
+FraudShield is a synthetic credit card fraud detection and investigation platform. Submit a simulated payment, inspect the history behind its risk score and see how a verification or analyst review changes its status. It never processes payments. Use fictional inputs only. The free service may take time to wake up.
 
-## What changed when the model saw earlier purchases?
+![Transaction overview from a seeded workspace](reports/overview.png)
 
-On 555,719 synthetic Sparkov test transactions, including 2,145 fraud cases, the history model detected **378 more frauds** with **275 fewer false alerts** than calibrated XGBoost. Each model uses its own cutoff.
+## Try it in two minutes
 
-| Model | Precision | Recall | Fraud caught under $50 | False alerts | Missed fraud |
-|---|---:|---:|---:|---:|---:|
-| Calibrated XGBoost | 81.46% | 71.28% | 160 / 462 | 348 | 616 |
-| LightGBM | 83.68% | 69.56% | 157 / 462 | 291 | 653 |
-| **LightGBM + history** | **96.31%** | **88.90%** | **364 / 462** | **73** | **238** |
+1. In a fresh workspace select **Payment simulator**, Maya Chen and Blue Bottle. Set $700 and January 6, 2026 at 23:00 UTC. Submit the payment.
+2. Inspect the signed LightGBM contributions and simulate a failed check followed by a pass. No OTP or banking information is required. If the workspace already contains other purchases, the score can change.
+3. Retry the last event ID and check the live feed. Open **Investigation centre**. Saving a review requires an analyst credential. Inspect **Model monitoring** for session-level measurements.
+4. In **Model lab** compare model outputs for one payment and experiment with weights. The preview saves no payment. The historical models and private browser ZIP experiment are separate. [GitHub Pages](https://starav18.github.io/FraudShield/) runs a labelled local fixture for offline-style demonstrations.
 
-Open the live Model Lab and press **Score example**. The $24.84 example follows a day with a $1,063.03 purchase. Switch models to compare how they flag the same payment. Checkout remains a separate rules simulation.
+[Verification screenshot](reports/verification.png) · [Comparison screenshot](reports/comparison.png) · [Test results](reports/final_test_report.md) · [Deployment verification](reports/deployment_verification.md)
 
-The history model uses additional inputs. Results on this reused synthetic benchmark cannot establish performance on real payments. [History model methodology](deploy/README.md#history-model) · [Earlier benchmark and calibration](reports/sparkov-reliability.md)
-
-[Open Model Lab](https://starav18.github.io/FraudShield/#model) · [Public simulation](https://starav18.github.io/FraudShield/) · [Walkthrough](reports/walkthrough.mp4) · [Model card](reports/model-card.md) · [Reliability](reports/reliability.md) · [Learning notebook](notebooks/Learning.ipynb)
-
-Simulate a USD purchase, inspect its risk factors, record a review and compare review budgets. The public Pages build runs entirely in the browser with local storage, simulated reviews and fixed **FIXTURE** rules. Never enter financial or personal data. Real-world performance is unknown. The local stack adds durable PostgreSQL records, analyst authentication and server-sent updates.
-
-## Train and evaluate from one link
-
-Open [Model Lab](https://starav18.github.io/FraudShield/#model) on a desktop browser and choose the Sparkov ZIP. The browser reads fraudTrain.csv first, selects a threshold using the latest 20% of training events, then scores fraudTest.csv. Download the JSON report before leaving. Check the approve-all accuracy, fraud recall, precision and average precision together. This browser experiment is separate from the hosted benchmark above.
-
-| Area | What runs | Storage |
-|---|---|---|
-| [Dashboard and checkout](https://starav18.github.io/FraudShield/) | Fixed synthetic decisions and simulated reviews | Browser storage on Pages |
-| Policy lab | Threshold and cost scenarios | In memory |
-| [Model Lab](https://starav18.github.io/FraudShield/#model) | Private boosted-tree experiment | Browser memory, optional aggregate report |
-| [Render and Neon setup](deploy/README.md) | Next.js and FastAPI with authenticated reviews | Dedicated PostgreSQL database |
-| [Research pipeline](src/fraudshield/cli.py) | Offline model comparison and evaluation | Local ignored artifacts |
-
-Model Lab expects unmodified, chronologically ordered Sparkov CSVs with single-line records. ZIP size limit 300 MiB, CSV size limit 650 MB each, maximum 1.5M training and 700k test rows. Use only trusted datasets. A worker discards the model after evaluation. Browser results do not change checkout scoring.
-
-## Two-minute demo
-
-1. Inspect Apple Store. The $949 purchase is labelled legitimate but flagged because the earlier $37 purchase makes the ratio large. Save a review explaining the false alarm.
-2. Open Checkout in a second tab on the same origin. Send a $64.50 grocery purchase, close its receipt and retry the same ID. Verify one new feed row and refresh.
-3. Submit a burst. Open the last receipt and inspect the prior five-minute count. Use Reset demo to switch to a fresh session with the six original events. Old sessions remain stored.
-4. Open Policy lab and lower capacity to zero. Compare review workload, misses and simulated cost. Only the six labelled scenarios enter this calculation. Production settings never change.
-
-## Local setup
-
-Linux or Windows PowerShell with Docker Compose v2. Copy .env.example to .env using `cp .env.example .env` or `Copy-Item .env.example .env`. Set both fields to independent random hexadecimal strings (32 bytes each). Run `docker compose up --build`. Open port 3100 on localhost. Use ANALYST_KEY in the local review form. The API migrates the database before startup. Health checks live under /api/health/live and /api/health/ready. Stop with `docker compose down`. Preserve the named database volume. For rollback restore the previous compatible images and a tested database backup before replaying the six scenarios.
+## How a payment moves through the app
 
 ```mermaid
 flowchart LR
-Checkout --> Next --> FastAPI --> Lock[Session lock]
-Lock --> History[Strictly earlier history] --> Rules --> Postgres
-Postgres --> Stream[SSE revision] --> Dashboard
-Dashboard --> Review[Authenticated review] --> Postgres
-CSV[Private Sparkov files] --> Folds --> Blend --> Calibration --> Policy --> Holdout
+UI[Next.js on Render] --> API[FastAPI]
+API --> Session[Neon lock and replay check]
+Session --> H[47 features]
+H --> GB[LightGBM]
+H --> Compare[Other learners and experimental blend]
+GB --> SHAP[Margin explanation]
+GB --> Cal[Platt calibration]
+Cal --> Policy{Score}
+Policy -->|below 3%| Approve
+Policy -->|3% to under 65%| Review[Verification or held queue]
+Policy -->|65% and up| Block
+Approve --> DB[Neon PostgreSQL]
+Review --> DB
+Block --> DB
+DB --> SSE[Live dashboard]
+SSE --> Analyst[Analyst audit]
+Analyst --> Offline[Quarantined feedback]
 ```
 
-### Development
+[Full architecture](docs/PROJECT_ARCHITECTURE.md) · [API and installation](deploy/README.md) · [Feature dictionary](reports/feature_dictionary.md) · [Data and ten EDA charts](reports/eda/README.md)
 
-Use Python 3.11, Node 24 and a local PostgreSQL 16 database. Create a virtual environment with `python -m venv .venv`. Activate with `source .venv/bin/activate` or `.venv\Scripts\Activate.ps1`. Export PYTHONPATH=src, DATABASE_URL (postgresql+psycopg driver URL) and ANALYST_KEY. PowerShell uses `$env:PYTHONPATH="src"` and the same syntax for other variables. Run from the repository root.
+## What the numbers mean
 
-```sh
-python -m pip install -r requirements.txt
-alembic upgrade head
-ruff check src scripts tests
-pytest -q
-uvicorn fraudshield.api:app --port 8100 --no-access-log
-```
+The deployed model is **sparkov-4 • calibrated LightGBM**. Approval, verification and block use a cost-based policy. The earlier checkout used hand-written rules and had no comparable Sparkov benchmark. The earlier history model ran only in Model Lab.
 
-In another terminal with the same analyst key run `cd web`, `npm ci`, `npm run build`, `npm run check`, then `npm run dev`. From web run `node smoke.mjs http://localhost:3000` with CHROME set to the installed Chromium executable. For Pages build with PAGES=1 and NEXT_PUBLIC_STATIC=1 in the environment. Publish only web/out with an empty .nojekyll on gh-pages. Pages uses /FraudShield/ as its base path.
+|Historical Sparkov test • 555,719 rows|Precision|Recall|F1|False alerts|Missed fraud|
+|---|---:|---:|---:|---:|---:|
+|Earlier history-3 lab cutoff|96.31%|88.90%|92.46%|73|238|
+|New diagnostic F1 cutoff of 31.63%|92.94%|88.34%|90.58%|144|250|
+|**Live alert boundary of 3%**|**65.08%**|**95.06%**|**77.26%**|**1,094**|**106**|
+|Block boundary alone at 65%|97.43%|83.08%|89.68%|47|363|
 
-POST /transactions accepts an X-Session header with a random UUID. Treat it as a private demo capability. Reusing the body and session replays the receipt. Changed content with the same ID returns 409. GET /transactions supports q, action, offset and limit. The UI shows the most recent 500 server transactions. POST /reviews needs Authorization Bearer plus the analyst key. Send event_id, version (prior review count), outcome (Fraud or Legitimate), and note.
+Alerts include verification. Of 1,094 legitimate alerts, 47 would have been blocked. The rest enter verification. Daily capacity is 20 per workspace. Excess cases remain pending. Unavailable inference holds the transaction when storage is healthy.
 
-```json
-{"event_id":"00000000-0000-4000-8000-000000000099","demo_card_id":"Maya Chen","event_time":"2026-01-05T17:00:00Z","amount_cents":6450,"merchant_id":"Green Basket"}
-```
+The new learner’s historical AP was 0.9518 and ROC AUC was 0.9986. Earlier history-3 had stronger AP (0.9666). The blend optimized for ranking uses XGBoost 50%, random forest 0%, PyTorch MLP 25% and LightGBM 25%. Its selection-window cost exceeded LightGBM’s. The previous history model and diagnostic equal-weight variants were outside the eligible selection set. See [comparison and ablations](reports/model_comparison.md), [validation](reports/validation.json), [SHAP](reports/shap.png) and [release manifest](reports/release.json).
 
-## Offline experiments
+The original Sparkov ZIP contains 1,296,675 training-period records and 555,719 historical test records. The new model fit uses the first 881,739, leaving later windows for blending, calibration, threshold tuning, selection and a reserve. Previous experiments already used the test period. No independent future data or real financial outcomes were available. Regional bias, short histories and delayed labels need prospective checks. Dollar estimates are simulations.
 
-Install CPU dependencies in the same environment using `python -m pip install -r requirements-ml.txt --extra-index-url https://download.pytorch.org/whl/cpu`. Use only trusted local artifacts. Run `python -m fraudshield.cli doctor`, then replace doctor with ingest, features, train, calibrate, select and replay in order. Default fixture mode generates 4,000 rows for pipeline checks only. Its outputs stay in ignored artifacts/fixture. No model is served automatically.
+## Reproduce and study
 
-For a full run first verify access and terms at [Kaggle](https://www.kaggle.com/datasets/kartik2112/fraud-detection). Put fraudTrain.csv and fraudTest.csv under data/raw/sparkov. Set DATA_TERMS and DATA_RETRIEVED to the verified terms and retrieval date. Append `--config full` to every command. Review reports/data_manifest.json, windows.json, experiments.csv and policy.json. Freeze the run, then run `python -m fraudshield.cli evaluate --config full` once for reports/evaluation.json and pr.csv. Keep raw data and artifacts private. The hosted tree uses a separate training script documented in deploy/README.md. See PROGRESS.md for release gaps.
+For a local fixture, copy .env.example to .env, set independent random DB_PASSWORD and ANALYST_KEY values, then run `docker compose up --build` and visit http://localhost:3100. The [ML setup and deployment guide](deploy/README.md) explains private artifacts, training, migrations, testing and rollback.
+
+- [Learning guide](docs/LEARNING_GUIDE.md) · [Derivations](docs/MATHEMATICAL_DERIVATIONS.md) · [Three-hour revision](docs/QUICK_REVISION.md)
+- [Debugging](docs/DEBUGGING_JOURNEY.md) · [Release checklist](reports/implementation_progress.md) · [Design decisions](reports/decisions_log.md)
+
+Next steps include paired evaluation on a fresh time horizon, representative labels for approvals, identity-based analyst access, incremental feature storage, stronger rate limiting and a prospective cost comparison including the prior history model.

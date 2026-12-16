@@ -1,6 +1,8 @@
+> Historical fixture report. See [current comparison](model_comparison.md) and [live deployment](deployment_verification.md).
+
 # Rules v1 • teaching only
 
-The deployed release uses deterministic rules. It cannot infer the probability of real fraud. It never moves money. The six examples are hand-picked to exercise decisions. A genuine $949 electronics purchase follows $37 of spending and is incorrectly flagged. The two scenario fraud labels were chosen for demonstration. Reviewer feedback does not change those labels.
+The earlier fixture release used deterministic rules. It cannot infer the probability of real fraud. It never moves money. The six examples are hand-picked to exercise decisions. A genuine $949 electronics purchase follows $37 of spending and is incorrectly flagged. The two scenario fraud labels were chosen for demonstration. Reviewer feedback does not change those labels.
 
 ## Features
 

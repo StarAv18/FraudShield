@@ -1,3 +1,5 @@
+> See [the current release checklist](reports/implementation_progress.md). Entries below are historical.
+
 # FraudShield • 2026-12-15
 
 |Milestone|Evidence and remaining work|
