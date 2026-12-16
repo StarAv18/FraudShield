@@ -1,0 +1,2 @@
+VERSION = "sparkov-4"
+SHA256 = "2a3da088c9311a91f6a7362993d2e80b7fbb7c3d35209bab39a5f70b5ddc8622"

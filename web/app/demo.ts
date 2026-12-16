@@ -39,6 +39,7 @@ export async function call(path: string, body?: any, key = "") {
       },
       body: body ? JSON.stringify(body) : undefined,
       cache: "no-store",
+      signal: AbortSignal.timeout(20000),
     });
     if (!res.ok) {
       const detail = (await res.json().catch(() => ({}))).detail;
@@ -107,7 +108,7 @@ function local(path: string, sid: string, body: any) {
       action:
         score >= 0.8
           ? "Block"
-          : score >= 0.4 && !overflow
+          : score >= 0.4
             ? "Review"
             : "Approve",
       features: {

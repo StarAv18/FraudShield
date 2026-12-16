@@ -17,7 +17,7 @@ from fraudshield.stream import NAMES
 
 root = Path("artifacts")
 d = np.load(root / "matrix.npz")
-trials = json.load(open("reports/trials.json"))
+trials = json.loads(Path("reports/trials.json").read_text())
 _, _, start, b, c, p, v, test = trials["cuts"]
 X, y, t = [d[k][start:] for k in ("X", "y", "t")]
 b, c, p, v, test = [j - start for j in (b, c, p, v, test)]
@@ -109,7 +109,9 @@ def export(name):
             flatten(item, tree)
             trees.append(tree)
     return {
-        "kind": name, "trees": trees, "bias": float(logit(0.02)) if name == "XGBoost" else 0.0
+        "kind": name,
+        "trees": trees,
+        "bias": float(logit(0.02)) if name == "XGBoost" else 0.0,
     }
 
 
@@ -170,7 +172,11 @@ for k, s in scores.items():
     cal[k] = (
         {"kind": kind, "a": pl.coef_[0, 0], "b": pl.intercept_[0]}
         if kind == "platt"
-        else {"kind": kind, "x": iso.X_thresholds_.tolist(), "y": iso.y_thresholds_.tolist()}
+        else {
+            "kind": kind,
+            "x": iso.X_thresholds_.tolist(),
+            "y": iso.y_thresholds_.tolist(),
+        }
     )
     z = pred[k] = options[kind]
     _, l, h = min(
@@ -190,7 +196,8 @@ for k, s in scores.items():
     )
 # Rank using only the selection period. Penalize large, slow or poorly calibrated releases.
 perf["Ensemble"] = {
-    "ms": sum(perf[k]["ms"] for k in names), "bytes": sum(perf[k]["bytes"] for k in names)
+    "ms": sum(perf[k]["ms"] for k in names),
+    "bytes": sum(perf[k]["bytes"] for k in names),
 }
 for k in [*names, "Ensemble", "Logistic"]:
     row = validation[k]
@@ -202,7 +209,7 @@ for k in [*names, "Ensemble", "Logistic"]:
     )
 champ = min([*names, "Ensemble", "Logistic"], key=lambda k: validation[k]["objective"])
 print("champion", champ, policy[champ], flush=True)
-json.dump(validation, open("reports/validation.json", "w"), indent=2)
+Path("reports/validation.json").write_text(json.dumps(validation, indent=2))
 
 
 def stats(y, z, a, l):
@@ -259,7 +266,7 @@ for k, z in pred.items():
     print(
         k, results[k]["precision"], results[k]["recall"], results[k]["ap"], flush=True
     )
-json.dump(results, open("reports/comparison.json", "w"), indent=2)
+Path("reports/comparison.json").write_text(json.dumps(results, indent=2))
 S = pred[champ][test:]
 l = policy[champ]["low"]
 groups = {}
@@ -288,10 +295,12 @@ tp, fp, fn = blocks[idx.reshape(1000, -1)[:, : len(blocks)]].sum(1).T
 groups["95pct"] = {
     k: np.quantile(v, [0.025, 0.975]).tolist()
     for k, v in {
-        "precision": tp / (tp + fp), "recall": tp / (tp + fn), "f1": 2 * tp / (2 * tp + fp + fn)
+        "precision": tp / (tp + fp),
+        "recall": tp / (tp + fn),
+        "f1": 2 * tp / (2 * tp + fp + fn),
     }.items()
 }
-json.dump(groups, open("reports/slices.json", "w"), indent=2)
+Path("reports/slices.json").write_text(json.dumps(groups, indent=2))
 bundle = {
     "version": "sparkov-4",
     "schema": NAMES,
@@ -306,7 +315,7 @@ bundle = {
     ].tolist(),
     "trained": datetime.datetime.now(datetime.UTC).isoformat(),
     "source": subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip(),
-    "dataset": json.load(open("reports/eda/integrity.json")),
+    "dataset": json.loads(Path("reports/eda/integrity.json").read_text()),
     "trials": trials,
 }
-json.dump(bundle, open(root / "release.json", "w"), allow_nan=False)
+Path(root / "release.json").write_text(json.dumps(bundle, allow_nan=False))

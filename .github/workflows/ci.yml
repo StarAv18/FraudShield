@@ -14,6 +14,7 @@ jobs:
         ports: ['5432:5432']
         options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
     env:
+      FRAUDSHIELD_MODE: FIXTURE
       PYTHONPATH: src
       DATABASE_URL: postgresql+psycopg://postgres@127.0.0.1:5432/postgres
     steps:

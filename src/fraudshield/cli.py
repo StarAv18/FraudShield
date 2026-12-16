@@ -369,7 +369,7 @@ def simulate(g, s, l, h):
         <= cfg["capacity"]
     )
     y = g.target.to_numpy().astype(bool)
-    flagged = block | review
+    flagged = block | requested
     tp = int(sum(flagged & y))
     fp = int(sum(flagged & ~y))
     fn = int(sum(~flagged & y))
@@ -396,7 +396,7 @@ def simulate(g, s, l, h):
         "cost": float(
             loss[~flagged].sum()
             + loss[review].sum() * (1 - cfg["catch"])
-            + review.sum() * cfg["review_cost"]
+            + requested.sum() * cfg["review_cost"]
             + (block & ~y).sum() * cfg["false_block"]
         ),
     }

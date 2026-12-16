@@ -15,7 +15,10 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from .features import action, fixture, vector
 from .hosted import predict
+from .pin import VERSION as ACTIVE
+from .release import infer, validate
 from .sparkov_bundle import VERSION, score_boosted
+from .stream import NAMES, replay
 
 db = sa.create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True)
 meta = sa.MetaData()
@@ -54,7 +57,79 @@ shops = {
 }
 with open("configs/fixture.json") as policy_file:
     cfg = json.load(policy_file)
+ML = os.getenv("FRAUDSHIELD_MODE", "ML") != "FIXTURE"
+categories = dict(
+    zip(
+        shops,
+        ["grocery_pos", "food_dining", "shopping_pos", "travel", "misc_pos"],
+        strict=True,
+    )
+)
 app = FastAPI()
+failures = 0
+requests = {}
+
+
+@app.middleware("http")
+async def guard(request, call_next):
+    global failures
+    if request.method == "POST":
+        key = (request.headers.get("x-session", "")[:40], int(time.monotonic() // 60))
+        if len(requests) > 5000:
+            for old in list(requests):
+                if old[1] != key[1]:
+                    requests.pop(old, None)
+            if len(requests) > 5000:
+                return JSONResponse({"detail": "Busy. Retry later."}, 429)
+        requests[key] = requests.get(key, 0) + 1
+        if requests[key] > 120:
+            return JSONResponse({"detail": "Slow down. Retry next minute."}, 429)
+    response = await call_next(request)
+    if response.status_code >= 400:
+        failures += 1
+    return response
+
+
+@lru_cache(maxsize=1)
+def release():
+    with db.connect() as c:
+        payload = c.scalar(
+            sa.text("SELECT payload FROM sparkov_models WHERE version=:v"),
+            {"v": ACTIVE},
+        )
+    try:
+        return validate(payload)
+    except Exception:  # noqa: BLE001
+        raise HTTPException(503, "Model unavailable. Payment held.") from None
+
+
+def profile():
+    if not ML:
+        return {
+            "mode": "FIXTURE",
+            "version": "rules-1",
+            "policy": cfg,
+            "champion": "Fixture",
+        }
+    b = release()
+    return {
+        k: b[k] for k in ("version", "champion", "weights", "policy", "trained", "base")
+    } | {"mode": "ML", "calibration": b["calibration"][b["champion"]]["kind"]}
+
+
+@app.get("/model/info")
+def info():
+    return profile() | {
+        "shops": shops,
+        "categories": categories,
+        "cards": cards,
+        "evaluation": release()["evaluation"] if ML else {},
+    }
+
+
+@app.get("/model/version")
+def version_info():
+    return profile()
 
 
 class Purchase(BaseModel):
@@ -100,7 +175,7 @@ def ready():
         raise HTTPException(503)
     if os.getenv("SPARKOV_V2_PARTS") and load_model(VERSION) is None:
         raise HTTPException(503, "Model not ready")
-    return {"mode": "FIXTURE", "cards": cards, "shops": shops, "policy": cfg}
+    return profile() | {"cards": cards, "shops": shops}
 
 
 def lock(c, s):
@@ -121,6 +196,62 @@ def bump(c, s):
 def get(c, s, e):
     return c.scalar(
         sa.select(events.c.body).where(events.c.sid == s, events.c.eid == e)
+    )
+
+
+def classify(card, m, t, amount, hist):
+    b = release()
+
+    def row(at, a, merchant):
+        return (
+            int(at.timestamp()),
+            a,
+            merchant,
+            categories[merchant],
+            *cards[card],
+            *shops[merchant][1:],
+        )
+
+    rows = [
+        row(at, a, k) for at, a, k in hist if int(at.timestamp()) < int(t.timestamp())
+    ]
+    rows.sort(key=lambda q: q[0])
+    rows.append(row(t, amount, m))
+    values = list(replay(rows))[-1]
+    result = infer(b, values)
+    policy = b["policy"]
+    result.update(
+        features=dict(zip(NAMES, values, strict=True)) | {"category": categories[m]},
+        action=action(result["score"], policy["low"], policy["high"]),
+        score_type="ML",
+        policy_version=ACTIVE,
+        overflow=False,
+    )
+    return result
+
+
+@app.post("/model/compare")
+def compare(p: Purchase, s=Depends(session)):
+    if not ML:
+        raise HTTPException(503, "Fixture mode")
+    if p.demo_card_id not in cards or p.merchant_id not in shops:
+        raise HTTPException(422, "Unknown profile")
+    with db.connect() as c:
+        hist = [
+            (
+                datetime.fromisoformat(r["event_time"]),
+                r["amount_cents"] / 100,
+                r["merchant_id"],
+            )
+            for r in c.scalars(sa.select(events.c.body).where(events.c.sid == s))
+            if r["demo_card_id"] == p.demo_card_id
+        ]
+    return classify(
+        p.demo_card_id,
+        p.merchant_id,
+        p.event_time.astimezone(UTC),
+        p.amount_cents / 100,
+        hist,
     )
 
 
@@ -151,35 +282,57 @@ def create(c, s, p, label=None):
     ]
     if any(a > t for a, *_ in hist):
         raise HTTPException(409, "Advance the clock for this card")
-    f = vector(t, p.amount_cents / 100, m, shops[m][0], cards[card], shops[m][1:], hist)
-    try:
-        score, parts = fixture(f)
-    except Exception:  # noqa: BLE001 - fail closed on any scorer error
-        raise HTTPException(503, "Scoring unavailable") from None
-    a = action(score, cfg["low"], cfg["high"])
-    overflow = False
-    if a == "Review":
+    if ML:
+        try:
+            prediction = classify(card, m, t, p.amount_cents / 100, hist)
+        except Exception:  # noqa: BLE001
+            prediction = None
+        if prediction is None:
+            x.update(
+                score=None,
+                action="Hold",
+                status="Model unavailable · held",
+                overflow=False,
+                score_type="UNAVAILABLE",
+                model_version=ACTIVE,
+                features={},
+                reasons={},
+                label=label,
+            )
+        else:
+            x.update(prediction, label=label)
+    else:
+        f = vector(
+            t, p.amount_cents / 100, m, shops[m][0], cards[card], shops[m][1:], hist
+        )
+        try:
+            score, parts = fixture(f)
+        except Exception:  # noqa: BLE001
+            raise HTTPException(503, "Scoring unavailable") from None
+        x.update(
+            score=score,
+            action=action(score, cfg["low"], cfg["high"]),
+            overflow=False,
+            score_type="FIXTURE",
+            model_version="rules-1",
+            policy_version="demo-1",
+            features=f,
+            reasons=parts,
+            label=label,
+        )
+    if x["action"] == "Review":
         count = sum(
             r["action"] == "Review"
             and datetime.fromisoformat(r["event_time"]).astimezone(UTC).date()
             == t.date()
             for r in c.scalars(sa.select(events.c.body).where(events.c.sid == s))
         )
-        if count >= cfg["capacity"]:
-            a = "Approve"
-            overflow = True
-    x.update(
-        score=score,
-        action=a,
-        overflow=overflow,
-        score_type="FIXTURE",
-        model_version="rules-1",
-        policy_version="demo-1",
-        features=f,
-        reasons=parts,
-        label=label,
-        elapsed_ms=round((time.perf_counter() - start) * 1000, 2),
-    )
+        x["overflow"] = count >= (release()["policy"] if ML else cfg)["capacity"]
+        x["status"] = (
+            "Overflow · pending analyst" if x["overflow"] else "Verification pending"
+        )
+        x["expires"] = (datetime.now(UTC) + timedelta(minutes=5)).isoformat()
+    x["elapsed_ms"] = round((time.perf_counter() - start) * 1000, 2)
     c.execute(events.insert().values(sid=s, eid=e, body=x))
     bump(c, s)
     return x
@@ -236,6 +389,19 @@ def feed(
             .order_by(reviews.c.version)
         ):
             audit.setdefault(r["event_id"], []).append(r)
+        for eid, body in c.execute(
+            sa.text("SELECT eid,body FROM verification WHERE sid=:s ORDER BY attempt"),
+            {"s": s},
+        ):
+            for row in rows:
+                if row["event_id"] == eid:
+                    row["status"] = body["outcome"]
+                    row.setdefault("checks", []).append(body)
+    for row in rows:
+        if row.get("status") == "Verification pending" and datetime.fromisoformat(
+            row["expires"]
+        ) <= datetime.now(UTC):
+            row["status"] = "Expired · pending analyst"
     rows.sort(key=lambda r: datetime.fromisoformat(r["event_time"]), reverse=True)
     return [
         dict(r, audit=audit.get(r["event_id"], []))
@@ -266,7 +432,7 @@ def detail(eid: str, s=Depends(session)):
 class Review(BaseModel):
     event_id: UUID
     version: int
-    outcome: Literal["Legitimate", "Fraud"]
+    outcome: Literal["Legitimate", "Fraud", "Investigate", "Verification pending"]
     note: str = Field(min_length=1, max_length=500)
 
 
@@ -285,6 +451,9 @@ def review(r: Review, s=Depends(session)):
         if n != r.version:
             raise HTTPException(409, "Refresh stale review")
         body = dict(**r.model_dump(mode="json"), at=datetime.now(UTC).isoformat())
+        body.update(
+            source="Authenticated analyst", model_version=get(c, s, e)["model_version"]
+        )
         c.execute(reviews.insert().values(sid=s, eid=e, version=n, body=body))
         bump(c, s)
         return body
@@ -406,3 +575,100 @@ def sparkov(
                 "threshold": 0.5,
             }
         index = left if values[feature] <= threshold else right
+
+
+class Check(BaseModel):
+    event_id: UUID
+    result: Literal["pass", "fail"]
+    attempt: int = Field(ge=1, le=3)
+
+
+@app.post("/verify")
+def verify(data: Check, s=Depends(session)):
+    e = str(data.event_id)
+    with db.begin() as c:
+        lock(c, s)
+        row = get(c, s, e)
+        if (
+            not row
+            or row["action"] != "Review"
+            or row["overflow"]
+            or not row.get("expires")
+        ):
+            raise HTTPException(409, "Not eligible for simulated verification")
+        checks = list(
+            c.scalars(
+                sa.text(
+                    "SELECT body FROM verification WHERE sid=:s AND eid=:e ORDER BY attempt"
+                ),
+                {"s": s, "e": e},
+            )
+        )
+        if (
+            len(checks) != data.attempt - 1
+            or (checks and checks[-1]["outcome"] != "Verification pending")
+            or c.scalar(
+                sa.select(reviews.c.version)
+                .where(reviews.c.sid == s, reviews.c.eid == e)
+                .limit(1)
+            )
+            is not None
+        ):
+            raise HTTPException(409, "Already handled or stale. Refresh.")
+        now = datetime.now(UTC)
+        outcome = "Verification pending"
+        if now >= datetime.fromisoformat(row["expires"]):
+            outcome = "Expired · pending analyst"
+        elif data.result == "pass":
+            outcome = "Verified · simulated approval"
+        elif data.attempt == 3:
+            outcome = "Failed · pending analyst"
+        body = dict(**data.model_dump(mode="json"), at=now.isoformat(), outcome=outcome)
+        c.execute(
+            sa.text("INSERT INTO verification VALUES (:s,:e,:n,CAST(:b AS jsonb))"),
+            {"s": s, "e": e, "n": data.attempt, "b": json.dumps(body)},
+        )
+        bump(c, s)
+        return body
+
+
+@app.get("/monitoring")
+def monitoring(s=Depends(session)):
+    from bisect import bisect_right
+    from math import log
+
+    data = feed(s, limit=500)
+    live = [
+        r for r in data if r.get("model_version") == ACTIVE and r["score"] is not None
+    ]
+    bins = [0] * 6
+    for r in live:
+        bins[bisect_right([10, 50, 100, 250, 500], r["amount_cents"] / 100)] += 1
+    b = release()["baseline"] if ML else bins
+
+    def norm(x):
+        return [(v + 0.5) / (sum(x) + 3) for v in x]
+
+    psi = sum((u - v) * log(u / v) for u, v in zip(norm(b), norm(bins), strict=True))
+    labels = [
+        (r["score"], int(r["audit"][-1]["outcome"] == "Fraud"))
+        for r in live
+        if r["audit"] and r["audit"][-1]["outcome"] in ("Fraud", "Legitimate")
+    ]
+    return profile() | {
+        "rows": len(data),
+        "amount_bins": bins,
+        "amount_psi": round(psi, 4) if live else None,
+        "api_errors_since_start": failures,
+        "reviewed": len(labels),
+        "review_brier": sum((a - b) ** 2 for a, b in labels) / len(labels)
+        if labels
+        else None,
+        "missing_rate": sum(r["score"] is None for r in data) / len(data)
+        if data
+        else None,
+        "unknown_categories": sum(
+            r["features"].get("category") not in categories.values() for r in live
+        ),
+        "latency_ms": sum(r["elapsed_ms"] for r in data) / len(data) if data else None,
+    }

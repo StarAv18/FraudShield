@@ -2,6 +2,7 @@ import hashlib
 import json
 import sys
 import zipfile
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -56,7 +57,7 @@ assert frames[0].t.max() <= frames[1].t.min()
 df = pd.concat(frames, ignore_index=True)
 assert df.trans_num.is_unique
 report["duplicate_ids"] = 0
-json.dump(report, open("reports/eda/integrity.json", "w"), indent=2)
+Path("reports/eda/integrity.json").write_text(json.dumps(report, indent=2))
 X = np.empty((len(df), len(NAMES)), np.float32)
 for idx in df.groupby("cc_num", sort=False).indices.values():
     X[idx] = list(replay(df.iloc[idx, :8].itertuples(index=False, name=None)))

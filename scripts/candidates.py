@@ -181,12 +181,15 @@ for name in names:
             print(name, i, l, scores[-1], k, round(time.time() - start, 1), flush=True)
         trials.append(
             {
-                "name": name, "index": i, "ap": scores, "rounds": max(1, round(np.mean(iterations)))
+                "name": name,
+                "index": i,
+                "ap": scores,
+                "rounds": max(1, round(np.mean(iterations))),
             }
         )
     log["trials"].extend(trials)
     log[name] = max(trials, key=lambda trial: np.mean(trial["ap"]))
-    json.dump(log, open("reports/trials.json", "w"), indent=2)
+    Path("reports/trials.json").write_text(json.dumps(log, indent=2))
     m, _ = fit(name, log[name]["index"], end, True)
     joblib.dump(m, root / name)
     np.save(root / (name + ".npy"), pred(name, m, X[end:]))

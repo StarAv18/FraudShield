@@ -110,3 +110,22 @@ def infer(bundle, features, explain=True):
         "champion": name,
         "weights": bundle["weights"],
     }
+
+
+def validate(envelope):
+    import base64
+    import hashlib
+    import json
+    import zlib
+
+    from .pin import SHA256, VERSION
+
+    data = base64.b64decode(envelope["compressed"], validate=True)
+    if hashlib.sha256(data).hexdigest() != SHA256:
+        raise ValueError("Model integrity error")
+    b = json.loads(zlib.decompress(data))
+    if b["version"] != VERSION or b["schema"] != NAMES:
+        raise ValueError("Release schema mismatch")
+    if min(b["weights"].values()) < 0 or abs(sum(b["weights"].values()) - 1) > 1e-9:
+        raise ValueError("Invalid weights")
+    return b

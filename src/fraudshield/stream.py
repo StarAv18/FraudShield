@@ -4,10 +4,58 @@ import math
 from collections import Counter, deque
 from datetime import UTC, datetime
 
-CATEGORIES = ["entertainment", "food_dining", "gas_transport", "grocery_net", "grocery_pos", "health_fitness", "home", "kids_pets", "misc_net", "misc_pos", "personal_care", "shopping_net", "shopping_pos", "travel"]
-NAMES = (
-    ["amount", "log_amount", "hour", "weekday", "weekend", "sin", "cos", "latitude", "longitude", "km", "mean", "sd", "ratio", "z", "five", "half_hour", "hour_count", "six", "day", "week", "month", "sum7", "sum30", "minutes", "previous", "peak24", "peak7", "new_merchant", "new_category", "unusual_hour", "geo_delta", "cold", "mean7", *CATEGORIES]
-)
+CATEGORIES = [
+    "entertainment",
+    "food_dining",
+    "gas_transport",
+    "grocery_net",
+    "grocery_pos",
+    "health_fitness",
+    "home",
+    "kids_pets",
+    "misc_net",
+    "misc_pos",
+    "personal_care",
+    "shopping_net",
+    "shopping_pos",
+    "travel",
+]
+NAMES = [
+    "amount",
+    "log_amount",
+    "hour",
+    "weekday",
+    "weekend",
+    "sin",
+    "cos",
+    "latitude",
+    "longitude",
+    "km",
+    "mean",
+    "sd",
+    "ratio",
+    "z",
+    "five",
+    "half_hour",
+    "hour_count",
+    "six",
+    "day",
+    "week",
+    "month",
+    "sum7",
+    "sum30",
+    "minutes",
+    "previous",
+    "peak24",
+    "peak7",
+    "new_merchant",
+    "new_category",
+    "unusual_hour",
+    "geo_delta",
+    "cold",
+    "mean7",
+    *CATEGORIES,
+]
 
 
 class State:

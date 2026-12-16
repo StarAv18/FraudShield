@@ -11,7 +11,8 @@ from fraudshield.features import action, vector
 
 
 @pytest.fixture
-def c():
+def c(monkeypatch):
+    monkeypatch.setattr(api, "ML", False)
     with TestClient(api.app, headers={"X-Session": str(uuid4())}) as client:
         yield client
 

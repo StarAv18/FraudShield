@@ -1,0 +1,123 @@
+import math
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+from fraudshield import api
+from fraudshield.release import explain_tree, raw, validate
+from fraudshield.stream import NAMES, replay
+
+
+@pytest.fixture
+def client(monkeypatch):
+    monkeypatch.setattr(api, "ML", True)
+    with TestClient(api.app, headers={"X-Session": str(uuid4())}) as c:
+        yield c
+
+
+def payload():
+    return {
+        "event_id": str(uuid4()),
+        "amount_cents": 60000,
+        "merchant_id": "Blue Bottle",
+        "demo_card_id": "Maya Chen",
+        "event_time": "2026-01-06T23:00:00Z",
+    }
+
+
+def test_ties():
+    x = [
+        (j, a, "m", "home", 0, 0, 0, 1)
+        for j, a in [(0, 1), (300, 4), (300, 8), (301, 7)]
+    ]
+    rows = [dict(zip(NAMES, f, strict=True)) for f in replay(x)]
+    assert rows[0]["cold"] == 1 and rows[2]["mean"] == 1
+    assert rows[-1]["five"] == 2 and rows[-1]["day"] == 3 and rows[-1]["peak7"] == 8
+    assert rows[-1]["km"] == pytest.approx(111.195, rel=0.001)
+
+
+def test_integrity(client, monkeypatch):
+    with pytest.raises(ValueError):
+        validate({"compressed": "YmFk"})
+
+    def unavailable():
+        raise ValueError
+
+    monkeypatch.setattr(api, "release", unavailable)
+    p = payload()
+    r = client.post("/transactions", json=p).json()
+    assert r["action"] == "Hold" and r["score"] is None
+    assert client.post("/transactions", json=p).json() == r
+
+
+@pytest.mark.parametrize("outcome", ["pass", "fail", "overflow", "expired"])
+def test_verify(client, monkeypatch, outcome):
+    monkeypatch.setattr(
+        api,
+        "classify",
+        lambda *args: {
+            "action": "Review",
+            "score": 0.2,
+            "model_version": "test",
+            "overflow": False,
+        },
+    )
+    monkeypatch.setattr(
+        api,
+        "release",
+        lambda: {"policy": {"capacity": 0 if outcome == "overflow" else 2}},
+    )
+    p = payload()
+    r = client.post("/transactions", json=p).json()
+    assert r["action"] == "Review"
+    if outcome == "expired":
+        with api.db.begin() as db:
+            db.execute(
+                api.events.update()
+                .where(api.events.c.eid == p["event_id"])
+                .values(body=r | {"expires": "2001-01-01T00:00:00Z"})
+            )
+    for n in range(1, 4 if outcome == "fail" else 2):
+        data = {
+            "event_id": p["event_id"],
+            "attempt": n,
+            "result": "fail" if outcome == "fail" else "pass",
+        }
+        response = client.post("/verify", json=data)
+        if outcome == "overflow":
+            assert r["overflow"] and response.status_code == 409
+            return
+        assert response.status_code == 200
+        assert client.post("/verify", json=data).status_code == 409
+    assert (
+        client.get("/transactions")
+        .json()[0]["status"]
+        .startswith(
+            {"pass": "Verified", "fail": "Failed", "expired": "Expired"}[outcome]
+        )
+    )
+
+
+@pytest.mark.skipif(
+    not Path("artifacts/envelope.json").exists(), reason="Private release integration"
+)
+def test_live_model(client):
+    b = api.release()
+    assert math.isclose(sum(b["weights"].values()), 1)
+    p = payload()
+    for a in [60000, 90000, 100]:
+        p = payload() | {"amount_cents": a}
+        before = client.post("/model/compare", json=p).json()
+        row = client.post("/transactions", json=p).json()
+        assert row["score"] == before["score"]
+        assert row["model_version"] == api.ACTIVE
+        assert row["action"] == {60000: "Review", 90000: "Block", 100: "Approve"}[a]
+        x = [row["features"][i] for i in NAMES]
+        m = b["models"][b["champion"]]
+        q = raw(m, x)
+        assert sum(explain_tree(m, x, b["reference"])) + b["base"] == pytest.approx(
+            math.log(q / (1 - q))
+        )
+    assert client.get("/monitoring").json()["rows"] == 3
