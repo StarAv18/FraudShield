@@ -23,6 +23,16 @@ async function read(zip: File, name: string): Promise<Data> {
     cols: number[] = [];
   let pending: (() => void)[] = [];
   const cutoff = previous;
+  // The original train file restarts 28 February 2019. Sort each
+  // contiguous day stably before computing history, then enforce order.
+  let day = "";
+  const batch: string[][] = [];
+  function flush() {
+    const col = cols[1];
+    batch.sort((a, b) => (a[col] < b[col] ? -1 : a[col] > b[col] ? 1 : 0));
+    for (const row of batch) consume(row);
+    batch.length = 0;
+  }
   function parse(csv: string) {
     const result = Papa.parse<string[]>(csv, {
       skipEmptyLines: true,
@@ -40,70 +50,78 @@ async function read(zip: File, name: string): Promise<Data> {
           throw Error("Expected Sparkov columns in " + name);
         continue;
       }
-      if (n >= max || cols.some((i) => !row[i]?.trim()))
-        throw Error("Missing values or too many rows in " + name);
-      const [id, date, amount, cat, card, lat, lon, mlat, mlon, label] =
-        cols.map((i) => row[i]);
-      const time = Date.parse(date.replace(" ", "T") + "Z") / 1000;
-      if (
-        !Number.isFinite(time) ||
-        time <= cutoff ||
-        time < previous ||
-        time > 4294967295
-      )
-        throw Error(
-          "Dates must be valid, ordered and strictly separated between files.",
-        );
-      if (ids.has(id)) throw Error("Duplicate transaction identifier.");
-      ids.add(id);
-      if (
-        !["0", "1"].includes(label) ||
-        !Number.isFinite(+amount) ||
-        +amount <= 0 ||
-        ![lat, mlat].every((v) => Math.abs(+v) <= 90) ||
-        ![lon, mlon].every((v) => Math.abs(+v) <= 180)
-      )
-        throw Error("Invalid values in " + name);
-      if (time !== previous) {
-        for (const update of pending) update();
-        pending = [];
-      }
-      previous = time;
-      if (!cats.has(cat) && !cutoff) cats.set(cat, cats.size + 1);
-      if (cats.size > 254) throw Error("Too many categories.");
-      const h = history.get(card) || { times: [], amounts: [], sum: 0 };
-      history.set(card, h);
-      while (h.times.length && h.times[0] < time - 2592000) {
-        h.times.shift();
-        h.sum -= h.amounts.shift()!;
-      }
-      const len = h.times.length;
-      let recent = 0;
-      while (recent < len && h.times[len - 1 - recent] >= time - 86400)
-        recent++;
-      const r = Math.PI / 180;
-      const distance = Math.hypot(
-        (+mlat - +lat) * 111,
-        (+mlon - +lon) * 111 * Math.cos(+lat * r),
-      );
-      x[0][n] = quant(Math.log1p(+amount) * 25);
-      x[1][n] = cats.get(cat) || 0;
-      x[2][n] = Math.floor(time / 3600) % 24;
-      x[3][n] = quant(distance);
-      x[4][n] = quant(recent);
-      x[5][n] = len ? quant(Math.log1p(time - h.times[len - 1]) * 15) : 255;
-      x[6][n] = len
-        ? quant(Math.log1p((+amount * len) / Math.max(0.01, h.sum)) * 40)
-        : 255;
-      x[7][n] = len ? quant(Math.log1p(h.sum / len) * 25) : 255;
-      t[n] = time;
-      y[n++] = +label;
-      pending.push(() => {
-        h.times.push(time);
-        h.amounts.push(+amount);
-        h.sum += +amount;
-      });
+      const dateKey = row[cols[1]]?.slice(0, 10);
+      if (!dateKey) throw Error("Missing date");
+      if (day !== dateKey) flush();
+      day = dateKey;
+      if (batch.length >= 50000) throw Error("Too many records per day");
+      batch.push(row);
     }
+  }
+  function consume(row: string[]) {
+    if (n >= max || cols.some((i) => !row[i]?.trim()))
+      throw Error("Missing values or too many rows in " + name);
+    const [id, date, amount, cat, card, lat, lon, mlat, mlon, label] = cols.map(
+      (i) => row[i],
+    );
+    const time = Date.parse(date.replace(" ", "T") + "Z") / 1000;
+    if (
+      !Number.isFinite(time) ||
+      time <= cutoff ||
+      time < previous ||
+      time > 4294967295
+    )
+      throw Error(
+        "Dates must be valid, ordered and strictly separated between files.",
+      );
+    if (ids.has(id)) throw Error("Duplicate transaction identifier.");
+    ids.add(id);
+    if (
+      !["0", "1"].includes(label) ||
+      !Number.isFinite(+amount) ||
+      +amount <= 0 ||
+      ![lat, mlat].every((v) => Math.abs(+v) <= 90) ||
+      ![lon, mlon].every((v) => Math.abs(+v) <= 180)
+    )
+      throw Error("Invalid values in " + name);
+    if (time !== previous) {
+      for (const update of pending) update();
+      pending = [];
+    }
+    previous = time;
+    if (!cats.has(cat) && !cutoff) cats.set(cat, cats.size + 1);
+    if (cats.size > 254) throw Error("Too many categories.");
+    const h = history.get(card) || { times: [], amounts: [], sum: 0 };
+    history.set(card, h);
+    while (h.times.length && h.times[0] < time - 2592000) {
+      h.times.shift();
+      h.sum -= h.amounts.shift()!;
+    }
+    const len = h.times.length;
+    let recent = 0;
+    while (recent < len && h.times[len - 1 - recent] >= time - 86400) recent++;
+    const r = Math.PI / 180;
+    const distance = Math.hypot(
+      (+mlat - +lat) * 111,
+      (+mlon - +lon) * 111 * Math.cos(+lat * r),
+    );
+    x[0][n] = quant(Math.log1p(+amount) * 25);
+    x[1][n] = cats.get(cat) || 0;
+    x[2][n] = Math.floor(time / 3600) % 24;
+    x[3][n] = quant(distance);
+    x[4][n] = quant(recent);
+    x[5][n] = len ? quant(Math.log1p(time - h.times[len - 1]) * 15) : 255;
+    x[6][n] = len
+      ? quant(Math.log1p((+amount * len) / Math.max(0.01, h.sum)) * 40)
+      : 255;
+    x[7][n] = len ? quant(Math.log1p(h.sum / len) * 25) : 255;
+    t[n] = time;
+    y[n++] = +label;
+    pending.push(() => {
+      h.times.push(time);
+      h.amounts.push(+amount);
+      h.sum += +amount;
+    });
   }
   let invalid: unknown;
   const archive = new Unzip((entry) => {
@@ -136,6 +154,7 @@ async function read(zip: File, name: string): Promise<Data> {
     archive.push(new Uint8Array(bytes), pos + 65536 >= zip.size);
     if (invalid) throw invalid;
   }
+  flush();
   for (const update of pending) update();
   if (!done || !n) throw Error("Expected " + name + " inside the ZIP.");
   return { x, t, y, n };

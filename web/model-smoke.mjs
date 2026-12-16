@@ -11,7 +11,9 @@ const file = (start, size) => {
       .replace("T", " ");
     text += `id${i},${date},${i % 17 ? 22 : 1000},"home, shopping",${i % 23},40,-74,41,-75,${i % 17 ? 0 : 1}\r\n`;
   }
-  return strToU8(text);
+  const lines = text.trimEnd().split("\r\n");
+  if (start === 0) [lines[10], lines[30]] = [lines[30], lines[10]];
+  return strToU8(lines.join("\r\n") + "\r\n");
 };
 const browser = await chromium.launch({
   executablePath: process.env.CHROME || "/usr/bin/chromium",
@@ -27,7 +29,10 @@ try {
   await page.getByText("Model lab", { exact: true }).click();
   const amount = page.locator(".hosted input[name=amount]");
   if (await amount.count()) {
-    assert.equal(await amount.evaluate((el) => getComputedStyle(el).opacity), "1");
+    assert.equal(
+      await amount.evaluate((el) => getComputedStyle(el).opacity),
+      "1",
+    );
     assert.equal(await page.locator("[name=engine]").inputValue(), "history");
     await page.locator("[name=engine]").selectOption("default");
     assert.equal(await page.locator("[name=previous]").count(), 0);

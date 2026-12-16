@@ -16,6 +16,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://postgres:${DB_PASSWORD}@db/postgres
       ANALYST_KEY: ${ANALYST_KEY:?set ANALYST_KEY}
+      FRAUDSHIELD_MODE: ${FRAUDSHIELD_MODE:-FIXTURE}
     healthcheck:
       test: ["CMD","python","-c","import urllib.request;urllib.request.urlopen('http://localhost:8100/health/ready')"]
       interval: 5s

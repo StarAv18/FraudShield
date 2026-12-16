@@ -123,3 +123,51 @@ def test_live_model(client):
             math.log(q / (1 - q))
         )
     assert client.get("/monitoring").json()["rows"] == 3
+
+
+def test_interruption(client, monkeypatch):
+    def offline():
+        raise api.sa.exc.OperationalError("offline", {}, TimeoutError())
+
+    monkeypatch.setattr(api.db, "connect", offline)
+    assert client.get("/health/ready").status_code == 503
+    assert client.get("/transactions").status_code == 503
+
+
+def test_incompatible(monkeypatch):
+    import base64
+    import hashlib
+    import json
+    import zlib
+
+    from fraudshield import pin
+
+    for field, value in (
+        ("version", "old"),
+        ("schema", ["wrong"]),
+        ("weights", {"Forest": -1}),
+    ):
+        raw_bytes = zlib.compress(
+            json.dumps(
+                {
+                    "version": pin.VERSION,
+                    "schema": NAMES,
+                    "weights": {"MLP": 1},
+                    field: value,
+                }
+            ).encode()
+        )
+        monkeypatch.setattr(pin, "SHA256", hashlib.sha256(raw_bytes).hexdigest())
+        with pytest.raises(ValueError):
+            validate({"compressed": base64.b64encode(raw_bytes)})
+
+
+def test_ml_boundaries():
+    from fraudshield.features import action
+
+    assert [action(v, 0.03, 0.65) for v in [0.029, 0.03, 0.649, 0.65]] == [
+        "Approve",
+        "Review",
+        "Review",
+        "Block",
+    ]

@@ -9,6 +9,7 @@ import pandas as pd
 
 from fraudshield.stream import CATEGORIES, NAMES, replay
 
+Path("artifacts").mkdir(exist_ok=True)
 z = zipfile.ZipFile(sys.argv[1])
 report = {}
 frames = []
