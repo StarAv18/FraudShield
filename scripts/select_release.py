@@ -12,6 +12,7 @@ from sklearn import metrics as sk
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 
+from fraudshield.context import EXTRA
 from fraudshield.release import raw
 from fraudshield.stream import NAMES
 
@@ -20,6 +21,7 @@ d = np.load(root / "matrix.npz")
 trials = json.loads(Path("reports/trials.json").read_text())
 _, _, start, b, c, p, v, test = trials["cuts"]
 X, y, t = [d[k][start:] for k in ("X", "y", "t")]
+X = np.load(root / "extended.npy", mmap_mode="r")[start:]
 b, c, p, v, test = [j - start for j in (b, c, p, v, test)]
 names = ["XGBoost", "Forest", "MLP", "LightGBM"]
 scores = {
@@ -272,7 +274,7 @@ l = policy[champ]["low"]
 groups = {}
 for title, keys in [
     ("month", t[test:].astype("datetime64[s]").astype("datetime64[M]").astype(str)),
-    ("category", np.array(NAMES[33:])[X[test:, 33:].argmax(1)]),
+    ("category", np.array(NAMES[33:])[X[test:, 33 : len(NAMES)].argmax(1)]),
     ("cold", X[test:, 31]),
     ("high", amt >= 500),
     ("low", amt < 50),
@@ -302,8 +304,10 @@ groups["95pct"] = {
 }
 Path("reports/slices.json").write_text(json.dumps(groups, indent=2))
 bundle = {
-    "version": "sparkov-4",
-    "schema": NAMES,
+    "version": "sparkov-5",
+    "schema": NAMES + EXTRA,
+    "context": json.loads((root / "context.json").read_text()),
+    "context_trials": json.loads(Path("reports/context_trials.json").read_text()),
     "models": models,
     "champion": champ,
     "weights": dict(zip(names, weights.tolist(), strict=True)),

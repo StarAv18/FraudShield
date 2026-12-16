@@ -6,6 +6,7 @@ mkdir -p artifacts reports/eda
 python scripts/prepare.py "$1"
 python scripts/eda.py
 python scripts/candidates.py
+python scripts/context_model.py "$1"
 python scripts/select_release.py
 python scripts/package_release.py
 python - <<'PY'

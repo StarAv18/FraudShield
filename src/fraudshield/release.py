@@ -29,7 +29,9 @@ def raw(model, x):
     if typ in ("MLP", "Logistic"):
         z = [
             (copysign(log1p(abs(v)), v) - m) / s
-            for v, m, s in zip(x, model["mu"], model["sd"], strict=True)
+            for v, m, s in zip(
+                x[: len(model["mu"])], model["mu"], model["sd"], strict=True
+            )
         ]
         for w, b in model["layers"]:
             z = [dot(row, z) + bias for row, bias in zip(w, b, strict=True)]
@@ -100,7 +102,11 @@ def infer(bundle, features, explain=True):
     reasons = {}
     if explain and name in models and "trees" in models[name]:
         reasons = dict(
-            zip(NAMES, explain_tree(models[name], x, bundle["reference"]), strict=True)
+            zip(
+                bundle["schema"],
+                explain_tree(models[name], x, bundle["reference"]),
+                strict=True,
+            )
         )
     return {
         "score": calibrate(bundle["calibration"][name], scores[name]),
@@ -118,13 +124,19 @@ def validate(envelope):
     import json
     import zlib
 
+    from .context import EDGES, EXTRA
     from .pin import SHA256, VERSION
+    from .stream import CATEGORIES
 
     data = base64.b64decode(envelope["compressed"], validate=True)
     if hashlib.sha256(data).hexdigest() != SHA256:
         raise ValueError("Model integrity error")
     b = json.loads(zlib.decompress(data))
-    if b["version"] != VERSION or b["schema"] != NAMES:
+    if (
+        b["version"] != VERSION
+        or b["schema"] != NAMES + EXTRA
+        or len(b.get("context", [])) != 2 * len(CATEGORIES) * (len(EDGES) + 1)
+    ):
         raise ValueError("Release schema mismatch")
     if min(b["weights"].values()) < 0 or abs(sum(b["weights"].values()) - 1) > 1e-9:
         raise ValueError("Invalid weights")

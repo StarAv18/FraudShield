@@ -12,7 +12,6 @@ from scipy.special import expit, logit
 from sklearn.metrics import precision_recall_curve
 
 from fraudshield.release import explain_tree, raw
-from fraudshield.stream import NAMES
 
 data = Path("artifacts")
 report = Path("reports")
@@ -22,7 +21,8 @@ model = bundle["models"][champ]
 cal = bundle["calibration"][champ]
 d = np.load(data / "matrix.npz")
 _, _, start, b, c, p, v, test = bundle["trials"]["cuts"]
-X = d["X"]
+X = np.load(data / "extended.npy", mmap_mode="r")
+NAMES = bundle["schema"]
 y = d["y"]
 s = np.load(data / (champ + ".npy"))
 assert cal["kind"] == "platt"
@@ -32,7 +32,7 @@ cut = t[np.argmax(2 * pr[:-1] * r[:-1] / np.maximum(pr[:-1] + r[:-1], 1e-12))]
 pred = z[test - start :]
 truth = y[test:] == 1
 metrics = json.loads((report / "comparison.json").read_text())
-for name, l in [("balanced", cut), ("block", bundle["policy"]["high"])]:
+for name, l in [("diagnostic", cut), ("block", bundle["policy"]["high"])]:
     mask = pred >= l
     tp = int(sum(mask & truth))
     metrics[champ][name] = {

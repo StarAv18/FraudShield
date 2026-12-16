@@ -13,12 +13,13 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from .context import contexts
 from .features import action, fixture, vector
 from .hosted import predict
 from .pin import VERSION as ACTIVE
 from .release import infer, validate
 from .sparkov_bundle import VERSION, score_boosted
-from .stream import NAMES, replay
+from .stream import replay
 
 db = sa.create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True)
 meta = sa.MetaData()
@@ -218,11 +219,16 @@ def classify(card, m, t, amount, hist):
     ]
     rows.sort(key=lambda q: (q[0], q[2], q[1]))
     rows.append(row(t, amount, m))
-    values = list(replay(rows))[-1]
+    vectors = list(replay(rows))
+    extra = list(
+        contexts(((r[0], x) for r, x in zip(rows, vectors, strict=True)), b["context"])
+    )[-1]
+    values = vectors[-1] + extra
     result = infer(b, values)
     policy = b["policy"]
     result.update(
-        features=dict(zip(NAMES, values, strict=True)) | {"category": categories[m]},
+        features=dict(zip(b["schema"], values, strict=True))
+        | {"category": categories[m]},
         action=action(result["score"], policy["low"], policy["high"]),
         score_type="ML",
         policy_version=ACTIVE,
