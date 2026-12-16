@@ -35,7 +35,7 @@ export function Flow({ r }: { r: Decision }) {
             "History computed",
             "Five models scored",
             "Blend compared",
-            "LightGBM calibrated",
+            "Calibrated ensemble",
             r.action,
             "Recorded",
           ]
@@ -345,12 +345,12 @@ function Curve({ points, title }: { points: number[][]; title: string }) {
   );
 }
 export function Compare({ info, clock }: { info: any; clock: string }) {
-  const [name, select] = useState("LightGBM"),
+  const [name, select] = useState("Ensemble"),
     [result, set] = useState<Decision>(),
     [error, status] = useState(""),
     [weights, adjust] = useState<Record<string, number>>({}),
     [cut, threshold] = useState(0.3);
-  if (!info?.evaluation?.LightGBM)
+  if (!info?.evaluation?.Ensemble)
     return (
       <p>
         {pages ? (
@@ -516,7 +516,7 @@ export function Compare({ info, clock }: { info: any; clock: string }) {
       </div>
       {m.importance && (
         <details>
-          <summary>Global SHAP · mean absolute margin contribution</summary>
+          <summary>Approximate SHAP · mean absolute probability change</summary>
           {Object.entries(m.importance).map(([k, v]) => (
             <p key={k}>
               {k}{" "}

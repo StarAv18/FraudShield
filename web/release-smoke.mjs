@@ -16,7 +16,7 @@ try {
     timeout: 90000,
   });
   await page.locator("button.line").first().waitFor();
-  await page.getByText("sparkov-4", { exact: true }).first().waitFor();
+  await page.getByText("sparkov-5", { exact: true }).first().waitFor();
   const snap = async (name) => {
     if (process.env.CAPTURE)
       await page.screenshot({ path: "../reports/" + name + ".png" });

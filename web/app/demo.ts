@@ -32,6 +32,8 @@ export type Decision = Input & {
     geo_delta?: number;
     new_merchant?: number;
   };
+  champion?: string;
+  base?: number;
   reasons: Record<string, number>;
   label?: number;
   elapsed_ms: number;

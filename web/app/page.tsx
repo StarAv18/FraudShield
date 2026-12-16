@@ -508,6 +508,7 @@ export default function Home() {
           <Ops key={tab} tab={tab} rows={rows} open={open} info={info} />
         )}
         <footer className="row">
+          <a href="https://github.com/StarAv18/FraudShield">GitHub</a>
           <small>Developed by Aman Kumar · IIT Delhi</small>
           <button
             onClick={() => {
@@ -588,12 +589,16 @@ export default function Home() {
               <>
                 <h3>
                   {current.score_type === "ML"
-                    ? "LightGBM · single-reference SHAP"
+                    ? current.champion === "Ensemble"
+                      ? "Ensemble · approximate SHAP"
+                      : "LightGBM · single-reference SHAP"
                     : "Rule contributions"}
                 </h3>
                 <p>
                   {current.score_type === "ML"
-                    ? "Signed raw margin changes before calibration. Associations, not causes."
+                    ? current.champion === "Ensemble"
+                      ? `Estimated changes in percentage points from a reference score of ${((current.base ?? 0) * 100).toFixed(3)}%. These describe associations.`
+                      : "Signed raw margin changes before calibration."
                     : "Rules v1 • base 2.5 points"}
                 </p>
                 {Object.entries(current.reasons)
@@ -604,7 +609,11 @@ export default function Home() {
                       {k}
                       <span style={{ color: v > 0 ? "#fba88e" : "#62e0bd" }}>
                         {v > 0 ? "+" : ""}
-                        {(current.score_type === "ML" ? v : 100 * v).toFixed(3)}
+                        {(current.score_type === "ML" &&
+                        current.champion !== "Ensemble"
+                          ? v
+                          : 100 * v
+                        ).toFixed(3)}
                       </span>
                     </div>
                   ))}

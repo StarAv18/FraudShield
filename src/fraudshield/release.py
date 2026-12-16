@@ -1,7 +1,8 @@
 """Portable typed inference. Data-only JSON, no executable deserialization."""
 
 from bisect import bisect_right
-from math import comb, copysign, exp, log, log1p
+from math import comb, copysign, exp, isfinite, log, log1p
+from random import Random
 from struct import pack, unpack
 
 from .stream import NAMES
@@ -93,13 +94,44 @@ def explain_tree(model, x, reference):
     return values
 
 
+def probability(bundle, x):
+    total = sum(
+        w * raw(bundle["models"][name], x) for name, w in bundle["weights"].items() if w
+    )
+    return calibrate(bundle["calibration"]["Ensemble"], total)
+
+
+def explain_blend(bundle, x):
+    """Paired permutation SHAP estimate on the final calibrated probability."""
+    ref = bundle["reference"]
+    order = [i for i, v in enumerate(x) if v != ref[i]]
+    rng = Random(42)
+    values = [0.0] * len(x)
+    baseline = probability(bundle, ref)
+    for _ in range(2):
+        rng.shuffle(order)
+        for path in (order, reversed(order)):
+            row = ref.copy()
+            prev = baseline
+            for i in path:
+                row[i] = x[i]
+                score = probability(bundle, row)
+                values[i] += (score - prev) / 4
+                prev = score
+    return values
+
+
 def infer(bundle, features, explain=True):
     x = list(map(f32, features))
+    if len(x) != len(bundle["schema"]) or not all(map(isfinite, x)):
+        raise ValueError("Invalid feature vector")
     models = bundle["models"]
     scores = {k: raw(m, x) for k, m in models.items()}
     scores["Ensemble"] = sum(scores[k] * v for k, v in bundle["weights"].items())
     name = bundle["champion"]
     reasons = {}
+    if explain and name == "Ensemble":
+        reasons = dict(zip(bundle["schema"], explain_blend(bundle, x), strict=True))
     if explain and name in models and "trees" in models[name]:
         reasons = dict(
             zip(
@@ -109,6 +141,7 @@ def infer(bundle, features, explain=True):
             )
         )
     return {
+        "base": bundle.get("base"),
         "score": calibrate(bundle["calibration"][name], scores[name]),
         "individual": scores,
         "reasons": reasons,
@@ -138,6 +171,20 @@ def validate(envelope):
         or len(b.get("context", [])) != 2 * len(CATEGORIES) * (len(EDGES) + 1)
     ):
         raise ValueError("Release schema mismatch")
-    if min(b["weights"].values()) < 0 or abs(sum(b["weights"].values()) - 1) > 1e-9:
+    if not all(0 <= v <= 1 for v in b["context"]):
+        raise ValueError("Invalid risk table")
+    if (
+        set(b["weights"]) != {"MLP", "Forest", "XGBoost", "LightGBM"}
+        or not all(0 <= w <= 1 for w in b["weights"].values())
+        or abs(sum(b["weights"].values()) - 1) > 1e-9
+    ):
         raise ValueError("Invalid weights")
+    if not 0 < b["policy"]["low"] < b["policy"]["high"] < 1:
+        raise ValueError("Invalid thresholds")
+    check = infer(b, b["reference"], False)
+    if (
+        not all(isfinite(v) for v in check["individual"].values())
+        or not abs(check["score"] - b["base"]) < 1e-7
+    ):
+        raise ValueError("Invalid baseline")
     return b

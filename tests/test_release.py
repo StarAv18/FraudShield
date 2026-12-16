@@ -6,8 +6,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fraudshield import api
-from fraudshield.release import explain_tree, raw, validate
-from fraudshield.stream import NAMES, replay
+from fraudshield.context import EDGES, EXTRA, contexts
+from fraudshield.release import infer, validate
+from fraudshield.stream import CATEGORIES, NAMES, replay
 
 
 @pytest.fixture
@@ -116,12 +117,14 @@ def test_live_model(client):
         assert row["score"] == before["score"]
         assert row["model_version"] == api.ACTIVE
         assert row["action"] == {60000: "Review", 90000: "Block", 100: "Approve"}[a]
-        x = [row["features"][i] for i in NAMES]
-        m = b["models"][b["champion"]]
-        q = raw(m, x)
-        assert sum(explain_tree(m, x, b["reference"])) + b["base"] == pytest.approx(
-            math.log(q / (1 - q))
+        assert set(row["reasons"]) == set(NAMES + EXTRA)
+        assert sum(row["reasons"].values()) + row["base"] == pytest.approx(row["score"])
+        assert (
+            infer(b, [row["features"][i] for i in b["schema"]], False)["score"]
+            == row["score"]
         )
+    with pytest.raises(ValueError):
+        infer(b, [math.nan] * len(b["schema"]))
     assert client.get("/monitoring").json()["rows"] == 3
 
 
@@ -151,7 +154,8 @@ def test_incompatible(monkeypatch):
             json.dumps(
                 {
                     "version": pin.VERSION,
-                    "schema": NAMES,
+                    "schema": NAMES + EXTRA,
+                    "context": [0.0] * (2 * len(CATEGORIES) * (len(EDGES) + 1)),
                     "weights": {"MLP": 1},
                     field: value,
                 }
@@ -165,9 +169,18 @@ def test_incompatible(monkeypatch):
 def test_ml_boundaries():
     from fraudshield.features import action
 
-    assert [action(v, 0.03, 0.65) for v in [0.029, 0.03, 0.649, 0.65]] == [
+    assert [action(v, 0.05, 0.75) for v in [0.049, 0.05, 0.749, 0.75]] == [
         "Approve",
         "Review",
         "Review",
         "Block",
     ]
+
+
+def test_risk_windows():
+    x = [(t, 550, "m", "home", 0, 0, 0, 1) for t in [0, 0, 86400, 259201]]
+    table = [0.2] * (2 * len(CATEGORIES) * (len(EDGES) + 1))
+    rows = list(contexts(zip([r[0] for r in x], replay(x), strict=True), table))
+    assert rows[1][1:] == [0] * 7
+    assert rows[2][4:] == [0.4, 2, 1, 2]
+    assert rows[3][2:] == [0, 0.2, 0, 1, 1, 1]

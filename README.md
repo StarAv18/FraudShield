@@ -1,5 +1,9 @@
 # FraudShield AI
 
+[![Launch live demo](https://img.shields.io/badge/Launch_live_demo-Render-087f72?style=for-the-badge)](https://fraudshield-demo-xp7b.onrender.com/)
+
+**Live app** · https://fraudshield-demo-xp7b.onrender.com/
+
 **[Open the live ML payment simulator](https://fraudshield-demo-xp7b.onrender.com/)** · [Compare models](https://fraudshield-demo-xp7b.onrender.com/#model) · [Learning notebook](notebooks/Learning.ipynb) · [100 interview questions](docs/INTERVIEW_PREPARATION.md)
 
 Developed by **Aman Kumar · IIT Delhi** with Codex implementation assistance.
@@ -11,7 +15,7 @@ FraudShield is a synthetic credit card fraud detection and investigation platfor
 ## Try it in two minutes
 
 1. In a fresh workspace select **Payment simulator**, Maya Chen and Blue Bottle. Set $700 and January 6, 2026 at 23:00 UTC. Submit the payment.
-2. Inspect the signed LightGBM contributions and simulate a failed check followed by a pass. No OTP or banking information is required. If the workspace already contains other purchases, the score can change.
+2. Inspect the estimated ensemble contributions in percentage points and simulate a failed check followed by a pass. No OTP or banking information is required. If the workspace already contains other purchases, the score can change.
 3. Retry the last event ID and check the live feed. Open **Investigation centre**. Saving a review requires an analyst credential. Inspect **Model monitoring** for session-level measurements.
 4. In **Model lab** compare model outputs for one payment and experiment with weights. The preview saves no payment. The historical models and private browser ZIP experiment are separate. [GitHub Pages](https://starav18.github.io/FraudShield/) runs a labelled local fixture for offline-style demonstrations.
 
@@ -23,15 +27,15 @@ FraudShield is a synthetic credit card fraud detection and investigation platfor
 flowchart LR
 UI[Next.js on Render] --> API[FastAPI]
 API --> Session[Neon lock and replay check]
-Session --> H[47 features]
-H --> GB[LightGBM]
+Session --> H[55 features]
+H --> GB[LightGBM + XGBoost]
 H --> Compare[Other learners and experimental blend]
-GB --> SHAP[Margin explanation]
+Cal --> SHAP[Estimated probability contributions]
 GB --> Cal[Platt calibration]
 Cal --> Policy{Score}
-Policy -->|below 3%| Approve
-Policy -->|3% to under 65%| Review[Verification or held queue]
-Policy -->|65% and up| Block
+Policy -->|below 5%| Approve
+Policy -->|5% to under 75%| Review[Verification or held queue]
+Policy -->|75% and up| Block
 Approve --> DB[Neon PostgreSQL]
 Review --> DB
 Block --> DB
@@ -44,20 +48,20 @@ Analyst --> Offline[Quarantined feedback]
 
 ## What the numbers mean
 
-The deployed model is **sparkov-4 • calibrated LightGBM**. Approval, verification and block use a cost-based policy. The earlier checkout used hand-written rules and had no comparable Sparkov benchmark. The earlier history model ran only in Model Lab.
+**Sparkov-5** combines 87.5% LightGBM with 12.5% XGBoost and calibrates the result using Platt scaling. It checks for clusters of unusual payments over the preceding 24 and 72 hours. A payment cannot influence another payment in the same second.
 
 |Historical Sparkov test • 555,719 rows|Precision|Recall|F1|False alerts|Missed fraud|
 |---|---:|---:|---:|---:|---:|
-|Earlier history-3 lab cutoff|96.31%|88.90%|92.46%|73|238|
-|New diagnostic F1 cutoff of 31.63%|92.94%|88.34%|90.58%|144|250|
-|**Live alert boundary of 3%**|**65.08%**|**95.06%**|**77.26%**|**1,094**|**106**|
-|Block boundary alone at 65%|97.43%|83.08%|89.68%|47|363|
+|Previous v4 alerts at 3%|65.08%|95.06%|77.26%|1,094|106|
+|**Live v5 alerts at 5%**|**84.48%**|**96.92%**|**90.27%**|**382**|**66**|
+|v5 diagnostic cutoff at 37.40%|97.13%|94.64%|95.87%|60|115|
+|v5 blocks alone at 75%|99.15%|92.21%|95.56%|17|167|
 
-Alerts include verification. Of 1,094 legitimate alerts, 47 would have been blocked. The rest enter verification. Daily capacity is 20 per workspace. Excess cases remain pending. Unavailable inference holds the transaction when storage is healthy.
+Alerts include verification and blocks. Of 382 legitimate alerts, 365 would enter review and 17 would be blocked. The daily verification limit is 20 per workspace. Excess cases stay pending. Unavailable inference holds the transaction when storage is healthy.
 
-The new learner’s historical AP was 0.9518 and ROC AUC was 0.9986. Earlier history-3 had stronger AP (0.9666). The blend optimized for ranking uses XGBoost 50%, random forest 0%, PyTorch MLP 25% and LightGBM 25%. Its selection-window cost exceeded LightGBM’s. The previous history model and diagnostic equal-weight variants were outside the eligible selection set. See [comparison and ablations](reports/model_comparison.md), [validation](reports/validation.json), [SHAP](reports/shap.png) and [release manifest](reports/release.json).
+Average precision improved from 0.9518 to 0.9822 and Brier score fell from 0.000571 to 0.000258. The 1,296,675 training-period transactions include separate windows for fitting, blending, calibration and policy selection. The historical test period is synthetic and has been evaluated before. Performance on new customers and real payments remains unknown. Only 16 test transactions had no previous history.
 
-The original Sparkov ZIP contains 1,296,675 training-period records and 555,719 historical test records. The new model fit uses the first 881,739, leaving later windows for blending, calibration, threshold tuning, selection and a reserve. Previous experiments already used the test period. No independent future data or real financial outcomes were available. Regional bias, short histories and delayed labels need prospective checks. Dollar estimates are simulations.
+[Release details](reports/reliability_v5.md) · [Validation](reports/validation.json) · [Model comparison](reports/comparison.json) · [Explanations](reports/shap.png) · [Manifest](reports/release.json)
 
 ## Reproduce and study
 
