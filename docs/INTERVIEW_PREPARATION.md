@@ -1,5 +1,8 @@
 # Interview preparation • 100 questions
 
+> **Release update** · Earlier examples cover Sparkov 4. [Sparkov 5](../reports/reliability_v5.md) combines LightGBM and XGBoost with 55 available features. Verification starts at 5% and blocking at 75%. Receipt explanations estimate changes in calibrated probability.
+
+
 Use the [speaking notes](#speaking-notes) after practicing the trace. Verify any first-person claim before using it.
 
 ## Chapter 01 • Problem understanding

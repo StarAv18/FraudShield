@@ -1,5 +1,8 @@
 # Derivations to work through on paper
 
+> **Release update** · Earlier examples cover Sparkov 4. [Sparkov 5](../reports/reliability_v5.md) combines LightGBM and XGBoost with 55 available features. Verification starts at 5% and blocking at 75%. Receipt explanations estimate changes in calibrated probability.
+
+
 1. **Binary classification.** Let p=1/(1+exp(−z)). Differentiating gives p′=p(1−p). Substitute into −y log p − (1−y)log(1−p) to get dL/dz=p−y. The second derivative is p(1−p). With y=1 and p=.2 the gradient is −.8, curvature .16. For a weighted positive multiply both by its cost weight. For a hidden layer apply the transposed outgoing weight matrix then mask inactive ReLUs. See scripts/candidates.py.
 2. **Tree objective.** Sum gradients G and curvatures H over a proposed leaf. Taylor expansion with L2 gives Gw+(H+λ)w²/2. Differentiation gives w*=−G/(H+λ). With L1 replace G by sign(G) max(|G|−α,0). The objective reduction before L1 is G²/[2(H+λ)]. A split gains left and right reductions less parent reduction and split cost. LightGBM builds histogram splits. XGBoost export uses float32 strict comparisons.
 3. **Standardization.** For earlier amounts [20,40], E[A]=30 and E[A²]=1000, hence σ=√(1000−900)=10. The next $60 gives ratio 2 and z=3. The one-dollar floor bounds division and cold customers get an explicit indicator. The MLP transforms numeric inputs with signed log1p and a training-only affine scaler.

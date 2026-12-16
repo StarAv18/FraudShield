@@ -1,5 +1,8 @@
 # Learning guide
 
+> **Release update** · Earlier examples cover Sparkov 4. [Sparkov 5](../reports/reliability_v5.md) combines LightGBM and XGBoost with 55 available features. Verification starts at 5% and blocking at 75%. Receipt explanations estimate changes in calibrated probability.
+
+
 Start in [the notebook](../notebooks/Learning.ipynb) at Release lab. Earlier entries document prior versions. Run from the repository root or notebooks directory with Python 3.11. The small cells use the standard library.
 
 01. [Problem understanding](../src/fraudshield/api.py) — Why is 99.8% accuracy misleading?

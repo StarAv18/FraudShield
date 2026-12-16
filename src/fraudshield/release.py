@@ -101,23 +101,61 @@ def probability(bundle, x):
     return calibrate(bundle["calibration"]["Ensemble"], total)
 
 
+def path_scores(bundle, x, path):
+    """Evaluate all prefixes of a feature permutation in one traversal per tree."""
+    ref = bundle["reference"]
+    end = len(path) + 1
+    switch = [end] * len(x)
+    for step, i in enumerate(path, 1):
+        switch[i] = step
+    blend = [0.0] * end
+    for name, weight in bundle["weights"].items():
+        if not weight:
+            continue
+        model = bundle["models"][name]
+        strict = name == "XGBoost"
+        if name not in ("XGBoost", "LightGBM"):
+            raise ValueError("Unsupported explanation model")
+        margins = [model["bias"]] * end
+
+        def visit(tree, k, lo, hi, margins=margins, strict=strict):
+            # A split can change direction only when its feature is added.
+            # Each leaf thus covers a contiguous interval of prefix lengths.
+            node = tree[k]
+            if node[0] == -1:
+                for step in range(lo, hi):
+                    margins[step] += node[1]
+                return
+            mid = switch[node[0]]
+            before = branch(node, ref, strict)
+            after = branch(node, x, strict)
+            if mid >= hi or before == after:
+                visit(tree, before, lo, hi)
+            elif mid <= lo:
+                visit(tree, after, lo, hi)
+            else:
+                visit(tree, before, lo, mid)
+                visit(tree, after, mid, hi)
+
+        for tree in model["trees"]:
+            visit(tree, 0, 0, end)
+        for step, m in enumerate(margins):
+            blend[step] += weight * sigmoid(m)
+    return [calibrate(bundle["calibration"]["Ensemble"], v) for v in blend]
+
+
 def explain_blend(bundle, x):
     """Paired permutation SHAP estimate on the final calibrated probability."""
     ref = bundle["reference"]
     order = [i for i, v in enumerate(x) if v != ref[i]]
     rng = Random(42)
     values = [0.0] * len(x)
-    baseline = probability(bundle, ref)
     for _ in range(2):
         rng.shuffle(order)
-        for path in (order, reversed(order)):
-            row = ref.copy()
-            prev = baseline
-            for i in path:
-                row[i] = x[i]
-                score = probability(bundle, row)
-                values[i] += (score - prev) / 4
-                prev = score
+        for path in (order, order[::-1]):
+            scores = path_scores(bundle, x, path)
+            for step, i in enumerate(path, 1):
+                values[i] += (scores[step] - scores[step - 1]) / 4
     return values
 
 
@@ -179,6 +217,8 @@ def validate(envelope):
         or abs(sum(b["weights"].values()) - 1) > 1e-9
     ):
         raise ValueError("Invalid weights")
+    if b["weights"]["Forest"] or b["weights"]["MLP"]:
+        raise ValueError("Unsupported explanation model")
     if not 0 < b["policy"]["low"] < b["policy"]["high"] < 1:
         raise ValueError("Invalid thresholds")
     check = infer(b, b["reference"], False)

@@ -1,4 +1,5 @@
 import json
+import os
 import resource
 import time
 import uuid
@@ -8,7 +9,9 @@ import httpx
 import numpy as np
 
 results = []
-with httpx.Client(base_url="http://127.0.0.1:8100", timeout=20) as client:
+with httpx.Client(
+    base_url="http://127.0.0.1:" + os.getenv("LOCAL_PORT", "8100"), timeout=20
+) as client:
 
     def request(i):
         p = {
@@ -22,7 +25,9 @@ with httpx.Client(base_url="http://127.0.0.1:8100", timeout=20) as client:
         response = client.post(
             "/transactions", json=p, headers={"X-Session": sessions[i % 100]}
         )
-        return (time.monotonic() - t) * 1000, response.status_code != 200
+        return (
+            time.monotonic() - t
+        ) * 1000, response.status_code != 200 or response.json().get("score") is None
 
     for n in [1, 10]:
         sessions = [str(uuid.uuid4()) for _ in range(100)]

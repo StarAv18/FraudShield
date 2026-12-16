@@ -1,6 +1,6 @@
-# Shared feature dictionary • sparkov-4
+# Shared feature dictionary • sparkov-5
 
-See [stream.py](../src/fraudshield/stream.py). Offline columns are amt, trans_date_trans_time, merchant, category, lat, long, merch_lat and merch_long. cc_num groups records and is discarded. Online inputs are cents divided by 100, UTC event time, synthetic profile and merchant lookup. Windows include the left edge and exclude the current second. Counts, sums, peaks and familiarity use only earlier attempts for this card. No label enters a feature. A missing required input fails validation. Examples below are illustrative.
+See [stream.py](../src/fraudshield/stream.py). Offline columns are amt, trans_date_trans_time, merchant, category, lat, long, merch_lat and merch_long. cc_num groups records and is discarded. Online inputs are cents divided by 100, UTC event time, synthetic profile and merchant lookup. Windows include the left edge and exclude the current second. Counts, sums, peaks and familiarity use only earlier attempts for this card. The 47 base features require no labels. The eight extra features use a frozen training lookup and earlier payments. A missing required input fails validation. Examples below are illustrative.
 
 |Feature|Inputs and definition|Purpose and example|Online method, missing history and leakage guard|
 |---|---|---|---|
@@ -22,3 +22,17 @@ See [stream.py](../src/fraudshield/stream.py). Offline columns are amt, trans_da
 |14 category indicators|One for exact category match, else 0|grocery_pos → grocery_pos=1, others 0|Fixed vocabulary below. Unknown merchant rejected|
 
 Vocabulary in schema order: entertainment, food_dining, gas_transport, grocery_net, grocery_pos, health_fitness, home, kids_pets, misc_net, misc_pos, personal_care, shopping_net, shopping_pos, travel. The 47-vector is converted to float32. For training, stable sorting preserves file order within ties. The online ordering of equal-timestamp history is deterministic by merchant and amount. Subsequent last-payment features can differ for ties. Merchant locations in the demo include long distances outside the typical Sparkov range.
+
+## Additional LightGBM inputs
+
+[Context code](../src/fraudshield/context.py) maps a previous payment to an estimated risk using category, amount band and night flag. The lookup uses the first 280,000 labels. Its rate equals the fraud count plus ten times overall prefix prevalence, divided by bucket count plus ten. Empty buckets inherit prefix prevalence. All history features below default to zero.
+
+|Feature|Definition|
+|---|---|
+|night|Current hour from 22 through 03 inclusive|
+|prior_risk|Risk lookup of last payment within 72 hours|
+|risk_peak24, risk_peak72|Maximum lookup over the preceding 24 or 72 hours|
+|risk_sum24|Sum of lookup rates in 24 hours|
+|risk_count72|Count at or above 10% estimated risk in 72 hours|
+|prior_night|Night flag of last payment within 72 hours|
+|recent_high_amount|Payments of at least $500 in 72 hours|

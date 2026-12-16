@@ -1,3 +1,24 @@
+# Comparative evaluation • sparkov-5
+
+Each learner uses its own validation-selected policy. Costs use the selection period. Alert metrics use the historical test period. [Release notes](reliability_v5.md)
+
+|Candidate|Selection cost USD|Calibration|Alert from|AP|ROC AUC|Precision|Recall|F1|Brier|FP|FN|
+|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|XGBoost|10054.65|platt|0.03|0.956768|0.998791|0.682561|0.954312|0.795879|0.000567|952|98|
+|Forest|8180.64|platt|0.05|0.921109|0.995075|0.617765|0.930536|0.74256|0.000782|1235|149|
+|MLP|13347.09|isotonic|0.03|0.914809|0.997103|0.630387|0.934266|0.752817|0.0008|1175|141|
+|LightGBM|7236.98|platt|0.05|0.982741|0.999326|0.870075|0.967832|0.916354|0.000258|310|69|
+|Logistic|44314.59|isotonic|0.1|0.635122|0.966994|0.494553|0.698368|0.579049|0.00198|1531|647|
+|NoHistory|26491.98|platt|0.1|0.777825|0.995003|0.421509|0.838695|0.561048|0.001631|2469|346|
+|Ensemble|5498.28|platt|0.05|0.982232|0.999362|0.844779|0.969231|0.902736|0.000258|382|66|
+|Equal|5580.32|platt|0.05|0.970566|0.998256|0.754902|0.969231|0.848745|0.00041|675|66|
+|WithoutXGBoost|6270.3|platt|0.05|0.970514|0.997852|0.732275|0.967832|0.833735|0.000392|759|69|
+|WithoutForest|6403.5|platt|0.1|0.975594|0.999206|0.837181|0.963636|0.895969|0.000372|402|78|
+|WithoutMLP|4682.13|platt|0.1|0.971657|0.998198|0.823295|0.962238|0.88736|0.000386|443|81|
+|WithoutLightGBM|8648.56|platt|0.1|0.950819|0.997527|0.765667|0.93986|0.843868|0.000565|617|129|
+
+---
+
 # Comparative evaluation • sparkov-4
 Each row uses its own policy-window alert threshold. Positive means review or block. Calibration selection and thresholds preceded the final historical benchmark. Costs in this table use a separate 64,834-row selection window from the training period. Ranking and threshold metrics come from the 555,719-row historical test file.
 

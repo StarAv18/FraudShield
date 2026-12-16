@@ -184,3 +184,29 @@ def test_risk_windows():
     assert rows[1][1:] == [0] * 7
     assert rows[2][4:] == [0.4, 2, 1, 2]
     assert rows[3][2:] == [0, 0.2, 0, 1, 1, 1]
+
+
+@pytest.mark.skipif(
+    not Path("artifacts/envelope.json").exists(), reason="Private release integration"
+)
+def test_path_matches_independent_rescoring(client):
+    from random import Random
+
+    from fraudshield.release import path_scores, probability
+
+    b = api.release()
+    ref = b["reference"]
+    rng = Random(173)
+    for _ in range(10):
+        x = [
+            rng.uniform(-10, 1000) if i < 33 else rng.randrange(2)
+            for i in range(len(ref))
+        ]
+        path = list(range(len(x)))
+        rng.shuffle(path)
+        row = ref.copy()
+        expected = [probability(b, row)]
+        for i in path:
+            row[i] = x[i]
+            expected.append(probability(b, row))
+        assert path_scores(b, x, path) == expected
